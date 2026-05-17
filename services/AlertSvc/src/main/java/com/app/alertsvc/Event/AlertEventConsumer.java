@@ -2,6 +2,7 @@ package com.app.alertsvc.Event;
 
 import com.app.alertsvc.entity.Alert;
 import com.app.alertsvc.services.AlertService;
+import com.app.alertsvc.services.EmailService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -29,6 +30,7 @@ import java.util.Map;
 public class AlertEventConsumer {
 
     private final AlertService alertService;
+    private final EmailService emailService;
 
     /**
      * Low stock alert from Inventory Service.
@@ -212,6 +214,48 @@ public class AlertEventConsumer {
             log.info("Alert: Inventory released alert created for SKU: {}", sku);
         } catch (Exception e) {
             log.error("Alert: Error processing inventory-released event", e);
+        }
+    }
+
+    /**
+     * Invoice generated alert from Billing Service.
+     * Fires when a new invoice is generated (Workflow A or B).
+     * Source: BillingService.publishInvoiceEvent() → "invoice-generated"
+     */
+    @KafkaListener(topics = "${kafka.topics.invoice-generated}", groupId = "alert-service-group")
+    public void consumeInvoiceGenerated(Map<String, Object> event) {
+        log.info("Alert: Received invoice-generated event: {}", event);
+
+        try {
+            String invoiceId = getStringValue(event, "invoiceId");
+            String invoiceNumber = getStringValue(event, "invoiceNumber");
+            String tenantId = getStringValue(event, "tenantId");
+            String pdfUrl = getStringValue(event, "pdfUrl");
+            String totalAmount = getStringValue(event, "totalAmount");
+
+            Alert alert = Alert.builder()
+                    .tenantId(tenantId)
+                    .alertType(Alert.AlertType.INVOICE_GENERATED)
+                    .severity(Alert.Severity.LOW)
+                    .sourceService("BILLING")
+                    .sourceId(invoiceId)
+                    .title("Invoice Generated: " + invoiceNumber)
+                    .message("A new invoice (" + invoiceNumber + ") for " + totalAmount + " has been generated. You can download the PDF here: " + pdfUrl)
+                    .metadata("{\"invoiceId\":\"" + invoiceId + "\",\"invoiceNumber\":\"" + invoiceNumber + "\",\"pdfUrl\":\"" + pdfUrl + "\"}")
+                    .status(Alert.AlertStatus.PENDING)
+                    .notificationSent(false)
+                    .build();
+
+            // We use LOW severity. By default, AlertService only sends notifications for HIGH/CRITICAL.
+            // But for INVOICE_GENERATED we forcefully send the notification using our EmailService.
+            alertService.createAlert(alert);
+            
+            // Explicitly send notification to email service
+            // A dedicated email service intercepts this and dispatches the email to the customer.
+            emailService.sendInvoiceEmail(tenantId, invoiceId, invoiceNumber, pdfUrl);
+
+        } catch (Exception e) {
+            log.error("Alert: Error processing invoice-generated event", e);
         }
     }
 

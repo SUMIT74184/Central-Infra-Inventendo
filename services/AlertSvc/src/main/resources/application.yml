@@ -60,6 +60,7 @@ kafka:
     payment-refunded: payment.refunded
     inventory-released: inventory-released
     alert-notification: alert-notification
+    invoice-generated: invoice-generated
 
 logging:
   level:

@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Package, Mail, Lock, ArrowRight, Loader2 } from "lucide-react";
+import { Package, Mail, Lock, ArrowRight, Loader2, Shield, Zap } from "lucide-react";
 
 // loginWithProvider
 const LoginPage: React.FC = () => {
@@ -227,12 +227,43 @@ const LoginPage: React.FC = () => {
             </Button>
           </div>
 
-          <div className="rounded-lg border bg-muted/50 p-3 space-y-1.5">
-            <p className="text-xs font-semibold text-foreground">Demo credentials (registered in backend):</p>
-            <div className="space-y-1 text-xs text-muted-foreground">
-              <p><span className="font-mono text-primary">Email</span> → registered email address</p>
-              <p><span className="font-mono text-primary">Password</span> → the password set during registration</p>
+          <div className="rounded-lg border bg-muted/50 p-4 space-y-3">
+            <p className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+              <Zap className="h-3.5 w-3.5 text-warning fill-warning" /> Quick Dev Login:
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="text-xs py-2 h-auto hover:bg-primary/10 hover:border-primary/50 transition-all flex items-center justify-center gap-1"
+                onClick={() => {
+                  setEmail("admin@tenant-tenant-1.local");
+                  setPasscode("ChangeMe@123");
+                  setStep("passcode");
+                  setError("");
+                }}
+              >
+                <Shield className="h-3.5 w-3.5" /> Tenant Admin
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="text-xs py-2 h-auto hover:bg-primary/10 hover:border-primary/50 transition-all flex items-center justify-center gap-1"
+                onClick={() => {
+                  setEmail("user@tenant-tenant-1.local");
+                  setPasscode("ChangeMe@123");
+                  setStep("passcode");
+                  setError("");
+                }}
+              >
+                <Package className="h-3.5 w-3.5" /> Standard Tenant
+              </Button>
             </div>
+            <p className="text-[10px] text-muted-foreground text-center">
+              Clicking either button instantly fills credentials and forwards you to password!
+            </p>
           </div>
           <p className="text-center text-xs text-muted-foreground">
             By signing in, you agree to our Terms of Service and Privacy Policy.

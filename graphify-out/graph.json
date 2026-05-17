@@ -8742,8 +8742,8 @@
       "source_file": "services/Microservice1/src/main/java/com/example/microservice1/Service/InventoryService.java",
       "source_location": "L196",
       "weight": 1.0,
-      "_src": "inventoryservice_inventoryservice_updateinventory",
-      "_tgt": "inventoryresponse_inventoryresponse_fromentity",
+      "_src": "inventoryresponse_inventoryresponse_fromentity",
+      "_tgt": "inventoryservice_inventoryservice_updateinventory",
       "source": "inventoryresponse_inventoryresponse_fromentity",
       "target": "inventoryservice_inventoryservice_updateinventory"
     },
@@ -14718,8 +14718,8 @@
       "source_file": "services/WareHousemcs/src/main/java/org/example/warehousemcs/service/WarehouseServiceImpl.java",
       "source_location": "L343",
       "weight": 1.0,
-      "_src": "warehouseserviceimpl_warehouseserviceimpl_addzone",
-      "_tgt": "customoauth2user_customoauth2user_getname",
+      "_src": "customoauth2user_customoauth2user_getname",
+      "_tgt": "warehouseserviceimpl_warehouseserviceimpl_addzone",
       "source": "customoauth2user_customoauth2user_getname",
       "target": "warehouseserviceimpl_warehouseserviceimpl_addzone"
     },
@@ -14730,8 +14730,8 @@
       "source_file": "services/WareHousemcs/src/main/java/org/example/warehousemcs/service/WarehouseServiceImpl.java",
       "source_location": "L393",
       "weight": 1.0,
-      "_src": "warehouseserviceimpl_warehouseserviceimpl_maptozonedto",
-      "_tgt": "customoauth2user_customoauth2user_getname",
+      "_src": "customoauth2user_customoauth2user_getname",
+      "_tgt": "warehouseserviceimpl_warehouseserviceimpl_maptozonedto",
       "source": "customoauth2user_customoauth2user_getname",
       "target": "warehouseserviceimpl_warehouseserviceimpl_maptozonedto"
     },

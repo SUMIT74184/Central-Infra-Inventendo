@@ -3,7 +3,7 @@ import { useNavigate, Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Package, User, Mail, Lock, Building2, ArrowRight, Loader2, CheckCircle2 } from "lucide-react";
+import { Package, User, Mail, Lock, Building2, ArrowRight, Loader2, CheckCircle2, Shield } from "lucide-react";
 import useAuthStore, { RegisterPayload } from "@/stores/authStore";
 import { toast } from "sonner";
 
@@ -11,6 +11,7 @@ const SignupPage: React.FC = () => {
   const { register, isLoading } = useAuthStore();
   const navigate = useNavigate();
 
+  const [roleToggle, setRoleToggle] = useState<"tenant" | "admin">("tenant");
   const [form, setForm] = useState({
     firstName: "",
     lastName: "",
@@ -44,7 +45,7 @@ const SignupPage: React.FC = () => {
       email: form.email,
       password: form.password,
       tenantId: form.tenantId,
-      roles: ["STAFF"],
+      roles: [roleToggle === "admin" ? "TENANT_ADMIN" : "STAFF"],
     };
 
     try {
@@ -103,6 +104,34 @@ const SignupPage: React.FC = () => {
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="space-y-2">
+              <Label className="text-foreground">Register As</Label>
+              <div className="grid grid-cols-2 gap-2 p-1 bg-secondary rounded-lg border">
+                <button
+                  type="button"
+                  onClick={() => setRoleToggle("tenant")}
+                  className={`py-2 text-xs font-semibold rounded-md transition-all flex items-center justify-center gap-1.5 ${
+                    roleToggle === "tenant"
+                      ? "bg-background text-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <Package className="h-3.5 w-3.5" /> Standard Tenant
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRoleToggle("admin")}
+                  className={`py-2 text-xs font-semibold rounded-md transition-all flex items-center justify-center gap-1.5 ${
+                    roleToggle === "admin"
+                      ? "bg-background text-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <Shield className="h-3.5 w-3.5" /> Tenant Admin
+                </button>
+              </div>
+            </div>
+
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="firstName">First Name</Label>

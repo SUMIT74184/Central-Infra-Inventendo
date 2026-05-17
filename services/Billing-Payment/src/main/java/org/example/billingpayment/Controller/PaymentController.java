@@ -9,10 +9,13 @@ import org.example.billingpayment.Model.Invoice;
 import org.example.billingpayment.Model.Payment;
 import org.example.billingpayment.Service.BillingService;
 import org.example.billingpayment.Service.StripePaymentService;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.example.billingpayment.Service.InvoicePdfGenerator;
 
 import java.util.List;
 
@@ -37,6 +40,7 @@ public class PaymentController {
 
     private final BillingService billingService;
     private final StripePaymentService stripePaymentService;
+    private final InvoicePdfGenerator invoicePdfGenerator;
 
     @PostMapping("/payments/initiate")
     @PreAuthorize("isAuthenticated()")
@@ -92,11 +96,62 @@ public class PaymentController {
         return ResponseEntity.ok(billingService.getPaymentsByTenant(tenantId));
     }
 
+    @GetMapping("/invoices")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<List<Invoice>> getInvoices(
            @RequestHeader(value = "X-Tenant-Id") String tenantId
 
     ){
         return ResponseEntity.ok(billingService.getInvoicesByTenant(tenantId));
+    }
+
+    /**
+     * POST /api/billing/invoices/generate
+     * Workflow B: Standalone Billing-as-a-Service
+     * External clients can use this endpoint to generate custom invoices directly.
+     */
+    @PostMapping("/invoices/generate")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<Invoice> generateStandaloneInvoice(
+            @Valid @RequestBody org.example.billingpayment.Dto.StandaloneInvoiceRequest request,
+            @RequestHeader(value = "X-Tenant-Id") String tenantId
+    ) {
+        log.info("Generating standalone invoice for customer: {} on behalf of tenant: {}", request.getCustomerId(), tenantId);
+        Invoice response = billingService.generateStandaloneInvoice(request, tenantId);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    /**
+     * GET /api/billing/invoices/{invoiceId}/download
+     * Generates and returns a PDF version of the specified invoice.
+     */
+    @GetMapping("/invoices/{invoiceId}/download")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<byte[]> downloadInvoicePdf(
+            @PathVariable("invoiceId") String invoiceId,
+            @RequestHeader(value = "X-Tenant-Id") String tenantId
+    ) {
+        try {
+            Invoice invoice = billingService.getInvoiceById(invoiceId);
+            
+            // Security check: Make sure the tenant requesting it owns the invoice
+            if (!invoice.getTenantId().equals(tenantId)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            }
+
+            byte[] pdfBytes = invoicePdfGenerator.generatePdf(invoice);
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_PDF);
+            headers.setContentDispositionFormData("attachment", invoice.getInvoiceNumber() + ".pdf");
+            headers.setCacheControl("must-revalidate, post-check=0, pre-check=0");
+
+            return new ResponseEntity<>(pdfBytes, headers, HttpStatus.OK);
+
+        } catch (Exception e) {
+            log.error("Failed to generate PDF for invoice {}: {}", invoiceId, e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
     }
 
 

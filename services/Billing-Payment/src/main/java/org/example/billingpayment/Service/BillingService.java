@@ -4,7 +4,9 @@ package org.example.billingpayment.Service;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.example.billingpayment.Dto.OrderDto;
 import org.example.billingpayment.Dto.PaymentDto;
+import org.example.billingpayment.Dto.StandaloneInvoiceRequest;
 import org.example.billingpayment.Model.Invoice;
 import org.example.billingpayment.Model.Payment;
 import org.example.billingpayment.Repository.InvoiceRepository;
@@ -35,9 +37,10 @@ public class BillingService {
 
     private final RazorpayPaymentService razorpayPaymentService;
     private final StripePaymentService stripePaymentService;
-    private InvoiceRepository invoiceRepository;
+    private final InvoiceRepository invoiceRepository;
     private final PaymentRepository paymentRepository;
     private final KafkaTemplate<String,String>kafkaTemplate;
+    private final OrderClient orderClient;
 
 
     private final AtomicLong invoiceCounter = new AtomicLong(1);
@@ -56,7 +59,6 @@ public class BillingService {
                 .amount(request.getAmount())
                 .currency(request.getCurrency())
                 .gateway(gateway)
-                .description(request.getDescription())
                 .description(request.getDescription())
                 .build();
 
@@ -171,26 +173,119 @@ public class BillingService {
         String year = String.valueOf(LocalDate.now().getYear());
         String invoiceNumber = "INV-" + year + "-" + String.format("%06d",invoiceCounter.getAndIncrement());
 
-        Invoice invoice =Invoice.builder()
+        // Fetch order details via Feign Client to get line items and customer info
+        OrderDto orderDetails = null;
+        try {
+            orderDetails = orderClient.getOrderById(Long.valueOf(paymentResponse.getOrderId()), paymentResponse.getTenantId());
+        } catch (Exception e) {
+            log.error("Failed to fetch order details for orderId {}: {}", paymentResponse.getOrderId(), e.getMessage());
+        }
+
+        String customerId = (orderDetails != null && orderDetails.getCustomerId() != null) 
+                            ? orderDetails.getCustomerId().toString() 
+                            : paymentResponse.getTenantId(); // Fallback to tenantId if not found
+
+        List<Invoice.InvoiceItem> invoiceItems = null;
+        if (orderDetails != null && orderDetails.getItems() != null) {
+            invoiceItems = orderDetails.getItems().stream().map(item -> 
+                new Invoice.InvoiceItem(
+                    item.getProductId() != null ? item.getProductId().toString() : "",
+                    item.getProductName(),
+                    item.getQuantity(),
+                    item.getUnitPrice(),
+                    item.getTotalPrice()
+                )
+            ).toList();
+        }
+
+        Invoice invoice = Invoice.builder()
                 .invoiceNumber(invoiceNumber)
                 .orderId(paymentResponse.getOrderId())
                 .tenantId(paymentResponse.getTenantId())
-                .customerId(paymentResponse.getTenantId())
+                .customerId(customerId)
                 .subtotal(paymentResponse.getAmount())
                 .taxAmount(BigDecimal.ZERO)
                 .discountAmount(BigDecimal.ZERO)
                 .totalAmount(paymentResponse.getAmount())
                 .currency(paymentResponse.getCurrency())
                 .status(Invoice.InvoiceStatus.PAID)
-                .dueDate(LocalDateTime.now())
+                .dueDate(LocalDateTime.now().plusDays(30))
                 .paymentId(paymentResponse.getId())
+                .items(invoiceItems)
                 .build();
 
-        Invoice saved = new  Invoice();
+        Invoice saved = invoiceRepository.save(invoice);
+        log.info("Generated invoice {} for order: {}", saved.getInvoiceNumber(), saved.getOrderId());
 
+        // Notify downstream services about the new invoice
+        publishInvoiceEvent("invoice-generated", saved);
 
         return saved;
+    }
 
+    /**
+     * Workflow B: Standalone Billing-as-a-Service (BaaS)
+     * Generates a custom invoice directly from the provided line items and details,
+     * bypassing the OrderSvc and Payment gateway flow entirely.
+     */
+    @Transactional
+    public Invoice generateStandaloneInvoice(StandaloneInvoiceRequest request, String tenantId) {
+        String year = String.valueOf(LocalDate.now().getYear());
+        String invoiceNumber = "BAAS-" + year + "-" + String.format("%06d", invoiceCounter.getAndIncrement());
+
+        // Map request items to InvoiceItems and calculate total
+        BigDecimal subtotal = BigDecimal.ZERO;
+        List<Invoice.InvoiceItem> invoiceItems = null;
+
+        if (request.getItems() != null && !request.getItems().isEmpty()) {
+            invoiceItems = request.getItems().stream().map(item -> {
+                BigDecimal itemTotal = item.getUnitPrice().multiply(BigDecimal.valueOf(item.getQuantity()));
+                return new Invoice.InvoiceItem(
+                        item.getProductId() != null ? item.getProductId() : "CUSTOM",
+                        item.getProductName(),
+                        item.getQuantity(),
+                        item.getUnitPrice(),
+                        itemTotal
+                );
+            }).toList();
+
+            for (Invoice.InvoiceItem item : invoiceItems) {
+                subtotal = subtotal.add(item.getTotalPrice());
+            }
+        }
+
+        BigDecimal discount = request.getDiscountAmount() != null ? request.getDiscountAmount() : BigDecimal.ZERO;
+        BigDecimal taxableAmount = subtotal.subtract(discount);
+        
+        BigDecimal taxRate = request.getTaxRate() != null ? request.getTaxRate() : BigDecimal.ZERO;
+        BigDecimal taxAmount = taxableAmount.multiply(taxRate);
+        
+        BigDecimal totalAmount = taxableAmount.add(taxAmount);
+
+        Invoice invoice = Invoice.builder()
+                .invoiceNumber(invoiceNumber)
+                .orderId("STANDALONE") // No internal order ID
+                .tenantId(tenantId)
+                .customerId(request.getCustomerId())
+                .subtotal(subtotal)
+                .taxAmount(taxAmount)
+                .discountAmount(discount)
+                .totalAmount(totalAmount)
+                .currency(request.getCurrency())
+                .status(Invoice.InvoiceStatus.SENT) // Standalone invoices usually start as SENT or DRAFT
+                .dueDate(request.getDueDate() != null ? request.getDueDate() : LocalDateTime.now().plusDays(15))
+                .paymentId("PENDING") // Will be updated if/when paid
+                .items(invoiceItems)
+                // Optional BaaS overrides could be saved if we add those fields to Invoice.java
+                .build();
+
+        Invoice saved = invoiceRepository.save(invoice);
+        log.info("Generated standalone BaaS invoice {} for tenant: {}", saved.getInvoiceNumber(), tenantId);
+
+        // Notify downstream services (if AlertSvc needs to email it)
+        publishInvoiceEvent("invoice-generated", saved);
+
+        return saved;
     }
 
     @CacheEvict(value = "invoices", key = "#invoiceId")
@@ -247,15 +342,17 @@ public class BillingService {
 
     private void publishInvoiceEvent(String topic, Invoice invoice){
         try{
+            String pdfUrl = "http://billing-service:8086/api/billing/invoices/" + invoice.getId() + "/download";
             String payload = String.format(
                     "{\"eventType\":\"%s\",\"invoiceId\":\"%s\",\"invoiceNumber\":\"%s\"," +
-                            "\"orderId\":\"%s\",\"tenantId\":\"%s\",\"totalAmount\":%s}",
+                            "\"orderId\":\"%s\",\"tenantId\":\"%s\",\"totalAmount\":%s,\"pdfUrl\":\"%s\"}",
                     topic,
                     invoice.getId(),
                     invoice.getInvoiceNumber(),
                     invoice.getOrderId(),
                     invoice.getTenantId(),
-                    invoice.getTotalAmount()
+                    invoice.getTotalAmount(),
+                    pdfUrl
                     );
 
             kafkaTemplate.send(topic,invoice.getOrderId(),payload);

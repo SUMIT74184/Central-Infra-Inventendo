@@ -1,3 +1,21 @@
+server:
+  port: ${SERVER_PORT:8086}
+
 spring:
   application:
     name: billing-payment
+  cloud:
+    compatibility-verifier:
+      enabled: false
+
+order:
+  service:
+    url: ${ORDER_SERVICE_URL:http://localhost:8081}
+
+payment:
+  stripe:
+    secret-key: ${STRIPE_SECRET_KEY:sk_test_placeholder}
+    webhook-secret: ${STRIPE_WEBHOOK_SECRET:whsec_placeholder}
+  razorpay:
+    key-id: ${RAZORPAY_KEY_ID:rzp_test_placeholder}
+    key-secret: ${RAZORPAY_KEY_SECRET:placeholder}

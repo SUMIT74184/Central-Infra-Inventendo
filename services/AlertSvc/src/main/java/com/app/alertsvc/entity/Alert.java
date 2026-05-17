@@ -95,7 +95,8 @@ public class Alert {
         BILLING_OVERDUE,
         MOVEMENT_ANOMALY,
         SYSTEM_ERROR,
-        THRESHOLD_BREACH
+        THRESHOLD_BREACH,
+        INVOICE_GENERATED
     }
 
     public enum Severity {

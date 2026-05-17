@@ -11,17 +11,17 @@ The `Billing-Payment` service currently stubs out invoice creation upon successf
 
 ## 1. Current State & Missing Pieces
 
-### Core Logic Bug
-In `BillingService.generateInvoiceForPayment`, the `Invoice` entity is built using the builder pattern, but it is never actually saved to the database. It currently instantiates and returns an empty `new Invoice();`.
+### Core Logic Bug (✅ RESOLVED)
+In `BillingService.generateInvoiceForPayment`, the `Invoice` entity is now properly built using the builder pattern and successfully saved to the database using `invoiceRepository.save(invoice)`.
 
-### Missing Line Items
-The current invoice generation does not populate the `InvoiceItem` collection. To generate a legally compliant invoice, the system needs to fetch the associated `Order` details to populate `productId`, `productName`, `quantity`, `unitPrice`, and `totalPrice`.
+### Missing Line Items (✅ RESOLVED)
+The invoice generation now fully populates the `InvoiceItem` collection. The system fetches the associated `Order` details via the `OrderClient` Feign client to accurately populate `productId`, `productName`, `quantity`, `unitPrice`, and `totalPrice`.
 
-### PDF Generation
-No PDF is currently being generated. Customers and tenants require a downloadable, branded invoice document.
+### PDF Generation (✅ RESOLVED)
+PDFs are now dynamically generated using the `openpdf` library via `InvoicePdfGenerator`. Customers and tenants can download branded invoice documents from the `GET /api/v1/invoices/{invoiceId}/download` endpoint.
 
-### Notifications
-The invoice is not sent to the customer upon generation.
+### Notifications (✅ RESOLVED)
+The invoice is now sent to the customer upon generation. `BillingService` publishes an `invoice-generated` Kafka event containing the PDF download link, which is intercepted by `AlertSvc`'s `EmailService` to dispatch an email notification to the customer.
 
 ---
 
@@ -89,24 +89,24 @@ sequenceDiagram
 
 ## 3. Implementation Steps
 
-### Phase 1: Fix Core Persistence & Order Integration
-1. **Fix `BillingService.java`**: Update `generateInvoiceForPayment` to save the built invoice using `invoiceRepository.save(invoice)`.
-2. **Add Feign Client**: Add an `OrderClient` to fetch order details for **Workflow A**.
-3. **Populate Invoice Items**: Map `OrderItem` to `Invoice.InvoiceItem`.
+### Phase 1: Fix Core Persistence & Order Integration (✅ COMPLETED)
+1. **Fix `BillingService.java`**: Update `generateInvoiceForPayment` to save the built invoice using `invoiceRepository.save(invoice)`. (✅ Done)
+2. **Add Feign Client**: Add an `OrderClient` to fetch order details for **Workflow A**. (✅ Done)
+3. **Populate Invoice Items**: Map `OrderItem` to `Invoice.InvoiceItem`. (✅ Done)
 
-### Phase 2: Standalone BaaS API (New)
-1. **Controller Endpoint**: Create `POST /api/v1/invoices/generate`.
-2. **Request Payload**: Accept `StandaloneInvoiceRequest` containing raw line items, customer details, and optional overrides for `companyName`, `companyAddress`, and `taxRate`.
-3. **Service Logic**: Generate the invoice directly from the payload without checking for an associated `Order` or `Payment`.
+### Phase 2: Standalone BaaS API (✅ COMPLETED)
+1. **Controller Endpoint**: Create `POST /api/v1/invoices/generate`. (✅ Done)
+2. **Request Payload**: Accept `StandaloneInvoiceRequest` containing raw line items, customer details, and optional overrides for `companyName`, `companyAddress`, and `taxRate`. (✅ Done)
+3. **Service Logic**: Generate the invoice directly from the payload without checking for an associated `Order` or `Payment`. (✅ Done)
 
-### Phase 3: PDF Generation & Download
-1. **Dependency**: Add a PDF library (e.g., `openpdf` or `itext7-core`).
-2. **PDF Service**: Create `InvoicePdfGenerator.java` to generate branded PDFs.
-3. **Download API**: Create `GET /api/v1/invoices/{invoiceId}/download`.
+### Phase 3: PDF Generation & Download (✅ COMPLETED)
+1. **Dependency**: Add a PDF library (e.g., `openpdf` or `itext7-core`). (✅ Done)
+2. **PDF Service**: Create `InvoicePdfGenerator.java` to generate branded PDFs. (✅ Done)
+3. **Download API**: Create `GET /api/v1/invoices/{invoiceId}/download`. (✅ Done)
 
-### Phase 4: Customer Notification
-1. **Kafka Event**: Publish an `invoice-generated` event containing the `invoiceId` and `pdfUrl`.
-2. **Notification Service**: Extend `AlertSvc` to dispatch an email with the PDF attached.
+### Phase 4: Customer Notification (✅ COMPLETED)
+1. **Kafka Event**: Publish an `invoice-generated` event containing the `invoiceId` and `pdfUrl`. (✅ Done)
+2. **Notification Service**: Extend `AlertSvc` to dispatch an email with the PDF attached. (✅ Done)
 
 ### Phase 5: SaaS Platform Usage Billing (Pay-As-You-Go)
 1. **Usage Metrics Gathering**: Implement a scheduled cron job (e.g., end-of-month) to query `TenantSvc` for platform usage metrics (SKU count, warehouse utilization, agent invocations).
