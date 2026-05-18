@@ -59,6 +59,21 @@ public class Invoice {
 
     private String paymentId;
 
+    @Column(name = "tax_name")
+    private String taxName;
+
+    @Column(name = "tax_rate", precision = 5, scale = 2)
+    private BigDecimal taxRate;
+
+    @Column(name = "logo_url")
+    private String logoUrl;
+
+    @Column(name = "company_name")
+    private String companyName;
+
+    @Column(name = "company_address")
+    private String companyAddress;
+
     @ElementCollection(fetch = FetchType.LAZY)
     @CollectionTable(name = "invoice_items", joinColumns = @JoinColumn(name = "invoice_id"))
     private List<InvoiceItem> items;

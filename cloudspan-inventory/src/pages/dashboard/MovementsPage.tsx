@@ -110,7 +110,7 @@ const MovementsPage: React.FC = () => {
                 <td className="font-medium">{m.quantity}</td>
                 <td className="text-sm text-muted-foreground">{m.fromLocation ?? "—"}</td>
                 <td className="text-sm text-muted-foreground">{m.toLocation ?? "—"}</td>
-                <td className="text-xs font-mono text-muted-foreground">{m.referenceNumber ?? "—"}</td>
+                <td className="text-xs font-mono text-muted-foreground">{m.referenceNumber || `REF-${m.id}`}</td>
                 <td className="text-sm text-muted-foreground whitespace-nowrap">{new Date(m.createdAt).toLocaleString()}</td>
                 <td className="text-sm">{m.performedBy ?? "—"}</td>
               </tr>

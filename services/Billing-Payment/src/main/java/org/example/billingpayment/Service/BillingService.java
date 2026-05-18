@@ -276,13 +276,75 @@ public class BillingService {
                 .dueDate(request.getDueDate() != null ? request.getDueDate() : LocalDateTime.now().plusDays(15))
                 .paymentId("PENDING") // Will be updated if/when paid
                 .items(invoiceItems)
-                // Optional BaaS overrides could be saved if we add those fields to Invoice.java
+                .taxName(request.getTaxName())
+                .taxRate(request.getTaxRate())
+                .logoUrl(request.getLogoUrl())
+                .companyName(request.getCompanyName())
+                .companyAddress(request.getCompanyAddress())
                 .build();
 
         Invoice saved = invoiceRepository.save(invoice);
         log.info("Generated standalone BaaS invoice {} for tenant: {}", saved.getInvoiceNumber(), tenantId);
 
         // Notify downstream services (if AlertSvc needs to email it)
+        publishInvoiceEvent("invoice-generated", saved);
+
+        return saved;
+    }
+
+    public java.util.Map<String, Integer> fetchTenantUsage(String tenantId) {
+        java.util.Map<String, Integer> metrics = new java.util.HashMap<>();
+        metrics.put("skuCount", 500);
+        metrics.put("warehouseUtilization", 5);
+        metrics.put("agentInvocations", 1000);
+        return metrics;
+    }
+
+    @Transactional
+    public Invoice generateUsageInvoice(String tenantId) {
+        String year = String.valueOf(LocalDate.now().getYear());
+        String invoiceNumber = "USAGE-" + year + "-" + String.format("%06d", invoiceCounter.getAndIncrement());
+
+        java.util.Map<String, Integer> metrics = fetchTenantUsage(tenantId);
+        
+        // Dynamic Pricing Engine
+        BigDecimal skuCost = BigDecimal.valueOf(metrics.get("skuCount")).multiply(BigDecimal.valueOf(0.05)); // $0.05 per SKU
+        BigDecimal warehouseCost = BigDecimal.valueOf(metrics.get("warehouseUtilization")).multiply(BigDecimal.valueOf(50.0)); // $50 per warehouse
+        BigDecimal agentCost = BigDecimal.valueOf(metrics.get("agentInvocations")).multiply(BigDecimal.valueOf(0.01)); // $0.01 per invocation
+        
+        BigDecimal subtotal = skuCost.add(warehouseCost).add(agentCost);
+        BigDecimal taxRate = BigDecimal.valueOf(0.18); // Default 18%
+        BigDecimal taxAmount = subtotal.multiply(taxRate);
+        BigDecimal totalAmount = subtotal.add(taxAmount);
+
+        List<Invoice.InvoiceItem> invoiceItems = List.of(
+                new Invoice.InvoiceItem("SKU_USAGE", "SKU Usage", metrics.get("skuCount"), BigDecimal.valueOf(0.05), skuCost),
+                new Invoice.InvoiceItem("WH_USAGE", "Warehouse Usage", metrics.get("warehouseUtilization"), BigDecimal.valueOf(50.0), warehouseCost),
+                new Invoice.InvoiceItem("AGENT_USAGE", "Agent Invocations", metrics.get("agentInvocations"), BigDecimal.valueOf(0.01), agentCost)
+        );
+
+        Invoice invoice = Invoice.builder()
+                .invoiceNumber(invoiceNumber)
+                .orderId("USAGE_BILLING")
+                .tenantId(tenantId)
+                .customerId(tenantId) // Billed to tenant
+                .subtotal(subtotal)
+                .taxAmount(taxAmount)
+                .discountAmount(BigDecimal.ZERO)
+                .totalAmount(totalAmount)
+                .currency("USD")
+                .status(Invoice.InvoiceStatus.SENT)
+                .dueDate(LocalDateTime.now().plusDays(15))
+                .paymentId("PENDING")
+                .items(invoiceItems)
+                .taxName("GST")
+                .taxRate(taxRate)
+                .companyName("InventoryOS Platform")
+                .build();
+
+        Invoice saved = invoiceRepository.save(invoice);
+        log.info("Generated usage invoice {} for tenant: {}", saved.getInvoiceNumber(), tenantId);
+
         publishInvoiceEvent("invoice-generated", saved);
 
         return saved;

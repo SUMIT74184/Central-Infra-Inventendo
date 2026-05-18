@@ -2,6 +2,7 @@ package org.app.movementmcs.Event;
 
 import java.time.LocalDateTime;
 import java.util.Map;
+import java.util.List;
 
 import org.app.movementmcs.Dto.InventoryReleasedEvent;
 import org.app.movementmcs.Dto.InventoryReservedEvent;
@@ -9,6 +10,7 @@ import org.app.movementmcs.Entity.StockMovement;
 import org.app.movementmcs.Repository.StockMovementRepository;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Service;
+import org.app.movementmcs.Service.KafkaEventProducer;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -19,6 +21,7 @@ import lombok.extern.slf4j.Slf4j;
 public class MovementConsumer {
 
     private final StockMovementRepository movementRepository;
+    private final KafkaEventProducer kafkaEventProducer;
 
     @KafkaListener(topics = "inventory-reserved", groupId = "movement-reserve-group")
     public void handleInventoryReserved(InventoryReservedEvent event) {
@@ -87,6 +90,56 @@ public class MovementConsumer {
             log.info("Movement: Warehouse assignment recorded for order: {}", orderId);
         } catch (Exception e) {
             log.error("Movement: Failed to record warehouse assignment for order: {}", orderId, e);
+        }
+    }
+
+    @KafkaListener(topics = "order-created", groupId = "movement-order-status-group")
+    public void handleOrderStatusChanged(Map<String, Object> event) {
+        log.info("Movement: Received order event");
+        String eventType = (String) event.get("eventType");
+        String status = (String) event.get("status");
+        String orderNumber = (String) event.get("orderNumber");
+
+        if ("ORDER_STATUS_CHANGED".equals(eventType) && "SHIPPED".equals(status)) {
+            log.info("Movement: Order {} status changed to SHIPPED. Recording movement and updating stock.", orderNumber);
+            
+            List<Map<String, Object>> items = (List<Map<String, Object>>) event.get("items");
+            if (items != null) {
+                for (Map<String, Object> item : items) {
+                    Long productId = ((Number) item.get("productId")).longValue();
+                    String sku = (String) item.get("productSku");
+                    Integer quantity = ((Number) item.get("quantity")).intValue();
+                    
+                    StockMovement movement = StockMovement.builder()
+                            .productId(productId)
+                            .movementType(StockMovement.MovementType.OUT)
+                            .quantity(quantity)
+                            .referenceNumber(orderNumber)
+                            .performedBy("SYSTEM")
+                            .idempotencyKey("OUT-" + orderNumber + "-" + productId)
+                            .status(StockMovement.MovementStatus.COMPLETED)
+                            .createdAt(LocalDateTime.now())
+                            .build();
+                            
+                    movementRepository.save(movement);
+                    log.info("Movement: Recorded OUT movement for product: {} in order: {}", productId, orderNumber);
+                    
+                    // Publish stock-moved event
+                    org.app.movementmcs.Dto.StockUpdateEvent stockEvent = org.app.movementmcs.Dto.StockUpdateEvent.builder()
+                            .tenantId((String) event.get("tenantId"))
+                            .productId(productId)
+                            .sku(sku)
+                            .movementType(StockMovement.MovementType.OUT)
+                            .quantity(quantity)
+                            .referenceNumber(orderNumber)
+                            .performedBy("SYSTEM")
+                            .timestamp(LocalDateTime.now())
+                            .eventId(java.util.UUID.randomUUID().toString())
+                            .build();
+                            
+                    kafkaEventProducer.publishStockUpdateEvent(stockEvent);
+                }
+            }
         }
     }
 }

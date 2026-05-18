@@ -28,6 +28,7 @@ public class InventoryResponse {
     private String location;
     private String status;
     private boolean Lowstock;
+    private String inventoryStatus;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
@@ -48,15 +49,20 @@ public class InventoryResponse {
         response.setCategory(inventory.getCategory());
         response.setLocation(inventory.getLocation());
         response.setLowstock(inventory.isLowStock());
+        response.setInventoryStatus(inventory.getInventoryStatus());
         response.setCreatedAt(inventory.getCreatedAt());
         response.setUpdatedAt(inventory.getUpdatedAt());
 
-        // Calculate and set status
-        if (inventory.getQuantity() == 0) {
+        // Calculate and set status with null checks
+        Integer qty = inventory.getQuantity() != null ? inventory.getQuantity() : 0;
+        Integer reorder = inventory.getReorderLevel() != null ? inventory.getReorderLevel() : 0;
+        Integer max = inventory.getMaxStockLevel() != null ? inventory.getMaxStockLevel() : 100;
+
+        if (qty == 0) {
             response.setStatus("OUT_OF_STOCK");
-        } else if (inventory.getQuantity() <= inventory.getReorderLevel()) {
+        } else if (qty <= reorder) {
             response.setStatus("LOW_STOCK");
-        } else if (inventory.getQuantity() > inventory.getMaxStockLevel()) {
+        } else if (qty > max) {
             response.setStatus("OVERSTOCK");
         } else {
             response.setStatus("NORMAL");

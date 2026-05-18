@@ -15,6 +15,7 @@ import OrdersPage from "./pages/dashboard/OrdersPage";
 import WarehousesPage from "./pages/dashboard/WarehousesPage";
 import MovementsPage from "./pages/dashboard/MovementsPage";
 import BillingPage from "./pages/dashboard/BillingPage";
+import MarketplaceBillingPage from "./pages/dashboard/MarketplaceBillingPage";
 import SettingsPage from "./pages/dashboard/SettingsPage";
 import AlertsPage from "./pages/dashboard/AlertsPage";
 import AdminDashboard from "./pages/admin/AdminDashboard";
@@ -47,6 +48,7 @@ const App = () => (
               <Route path="/dashboard/movements" element={<MovementsPage />} />
               <Route path="/dashboard/alerts" element={<AlertsPage />} />
               <Route path="/dashboard/billing" element={<BillingPage />} />
+              <Route path="/dashboard/marketplace-billing" element={<MarketplaceBillingPage />} />
               <Route path="/dashboard/settings" element={<SettingsPage />} />
             </Route>
 

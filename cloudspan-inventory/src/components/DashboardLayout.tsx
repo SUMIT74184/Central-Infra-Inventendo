@@ -42,6 +42,7 @@ const tenantNavItems = [
   { label: "Movements", path: "/dashboard/movements", icon: ArrowLeftRight },
   { label: "Alerts", path: "/dashboard/alerts", icon: Bell },
   { label: "Billing", path: "/dashboard/billing", icon: CreditCard },
+  { label: "Marketplace Billing", path: "/dashboard/marketplace-billing", icon: Globe },
   { label: "Settings", path: "/dashboard/settings", icon: Settings },
 ];
 

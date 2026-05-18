@@ -29,6 +29,13 @@ const availablePlans = [
     price: "$299",
     period: "/month",
     features: ["Unlimited SKUs", "Up to 10 warehouses", "API access", "Priority support", "Advanced analytics", "Custom integrations"],
+  },
+  {
+    id: "pay_as_you_go",
+    name: "Pay-As-You-Go",
+    price: "Custom",
+    period: "",
+    features: ["Pay only for what you use", "Workflow C enabled", "API access", "Custom tax calculation"],
   }
 ];
 
@@ -38,7 +45,15 @@ const BillingPage: React.FC = () => {
   const [exportOpen, setExportOpen] = useState(false);
   const [generateInvoiceOpen, setGenerateInvoiceOpen] = useState(false);
   const [paymentOpen, setPaymentOpen] = useState(false);
-  const [selectedPlan, setSelectedPlan] = useState<'free' | 'business' | null>(null);
+  const [selectedPlan, setSelectedPlan] = useState<'free' | 'business' | 'pay_as_you_go' | null>(null);
+  const [marketServices, setMarketServices] = useState<{name: string, price: number, quantity: number}[]>([]);
+  const [taxRate, setTaxRate] = useState(18); // Default 18%
+  const [taxName, setTaxName] = useState("GST");
+  const [companyName, setCompanyName] = useState("My Company");
+  const [logoUrl, setLogoUrl] = useState("");
+  const [newServiceName, setNewServiceName] = useState("");
+  const [newServicePrice, setNewServicePrice] = useState(0);
+  const [newServiceQuantity, setNewServiceQuantity] = useState(1);
   const { invoices, isLoadingInvoices, tenantDetails, teamMembers, updateSubscription } = useBilling();
   const { data: warehouses = [] } = useWarehouses();
 
@@ -202,7 +217,7 @@ const BillingPage: React.FC = () => {
               </ul>
               {plan.id !== activePlan.id && (
                 <Button variant="outline" size="sm" className="w-full" onClick={() => {
-                  setSelectedPlan(plan.id as 'free' | 'business');
+                  setSelectedPlan(plan.id as 'free' | 'business' | 'pay_as_you_go');
                   setPaymentOpen(true);
                 }}>
                   Select {plan.name}

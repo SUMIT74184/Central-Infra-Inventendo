@@ -86,11 +86,11 @@ public class Inventory {
     private Long version;
 
     public Integer getAvailableQuantity(){
-        return quantity - reservedQuantity;
+        return (quantity != null ? quantity : 0) - (reservedQuantity != null ? reservedQuantity : 0);
     }
 
     public boolean isLowStock(){
-        return quantity <= reorderLevel;
+        return (quantity != null ? quantity : 0) <= (reorderLevel != null ? reorderLevel : 0);
     }
 
     public enum inventoryStatus{

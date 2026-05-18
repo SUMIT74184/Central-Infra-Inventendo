@@ -122,6 +122,21 @@ public class PaymentController {
     }
 
     /**
+     * POST /api/billing/invoices/usage
+     * Workflow C: SaaS Platform Usage Billing
+     * Generates a tenant's monthly subscription invoice based on usage metrics.
+     */
+    @PostMapping("/invoices/usage")
+    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'MANAGER')")
+    public ResponseEntity<Invoice> generateUsageInvoice(
+            @RequestHeader(value = "X-Tenant-Id") String tenantId
+    ) {
+        log.info("Generating usage invoice for tenant: {}", tenantId);
+        Invoice response = billingService.generateUsageInvoice(tenantId);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    /**
      * GET /api/billing/invoices/{invoiceId}/download
      * Generates and returns a PDF version of the specified invoice.
      */

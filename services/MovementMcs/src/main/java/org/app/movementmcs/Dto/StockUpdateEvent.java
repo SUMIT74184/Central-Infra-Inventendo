@@ -16,6 +16,7 @@ import java.time.LocalDateTime;
 public class StockUpdateEvent {
     private String tenantId;
     private Long productId;
+    private String sku;
     private Long warehouseId;
     private StockMovement.MovementType movementType;
     private Integer quantity;

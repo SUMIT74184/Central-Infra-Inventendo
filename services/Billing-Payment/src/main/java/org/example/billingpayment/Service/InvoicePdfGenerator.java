@@ -37,7 +37,20 @@ public class InvoicePdfGenerator {
         PdfPCell leftCell = new PdfPCell();
         leftCell.setBorder(Rectangle.NO_BORDER);
         leftCell.addElement(new Paragraph("INVOICE", titleFont));
-        leftCell.addElement(new Paragraph("CloudSpan / InventoryOS", subTitleFont)); // Can be dynamic
+        
+        String company = invoice.getCompanyName() != null ? invoice.getCompanyName() : "CloudSpan / InventoryOS";
+        leftCell.addElement(new Paragraph(company, subTitleFont));
+        
+        if (invoice.getLogoUrl() != null && !invoice.getLogoUrl().isEmpty()) {
+            try {
+                Image logo = Image.getInstance(invoice.getLogoUrl());
+                logo.scaleToFit(100, 50);
+                leftCell.addElement(logo);
+            } catch (Exception e) {
+                leftCell.addElement(new Paragraph("Logo URL: " + invoice.getLogoUrl(), textFont));
+            }
+        }
+        
         leftCell.addElement(new Paragraph("Tenant ID: " + invoice.getTenantId(), textFont));
         headerTable.addCell(leftCell);
 
@@ -146,7 +159,8 @@ public class InvoicePdfGenerator {
         // Tax
         if (invoice.getTaxAmount() != null && invoice.getTaxAmount().signum() > 0) {
             totalsTable.addCell(emptyCell);
-            PdfPCell taxCell = new PdfPCell(new Phrase("Tax: " + invoice.getTaxAmount().toString(), textFont));
+            String taxLabel = invoice.getTaxName() != null ? invoice.getTaxName() : "Tax";
+            PdfPCell taxCell = new PdfPCell(new Phrase(taxLabel + ": " + invoice.getTaxAmount().toString(), textFont));
             taxCell.setHorizontalAlignment(Element.ALIGN_RIGHT);
             taxCell.setBorder(Rectangle.NO_BORDER);
             taxCell.setPadding(4);

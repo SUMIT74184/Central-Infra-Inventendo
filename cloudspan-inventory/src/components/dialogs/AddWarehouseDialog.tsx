@@ -26,6 +26,7 @@ const initialForm = {
   email: "",
   capacity: "",
   currentUtilization: "0",
+  staffCount: "0",
   status: "ACTIVE",
 };
 
@@ -50,6 +51,7 @@ const AddWarehouseDialog: React.FC<Props> = ({ open, onOpenChange }) => {
         email: form.email,
         capacity: Number(form.capacity),
         currentUtilization: Number(form.currentUtilization),
+        staffCount: Number(form.staffCount),
         status: form.status,
       } as any);
       toast.success(`Warehouse "${form.name}" created successfully`);
@@ -131,6 +133,16 @@ const AddWarehouseDialog: React.FC<Props> = ({ open, onOpenChange }) => {
             <div className="space-y-2">
               <Label>Contact</Label>
               <Input placeholder="+1-555-1234" value={form.contactNumber} onChange={(e) => setForm({ ...form, contactNumber: e.target.value })} />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label>Initial Units</Label>
+              <Input type="number" placeholder="0" value={form.currentUtilization} onChange={(e) => setForm({ ...form, currentUtilization: e.target.value })} />
+            </div>
+            <div className="space-y-2">
+              <Label>Staff Count</Label>
+              <Input type="number" placeholder="0" value={form.staffCount} onChange={(e) => setForm({ ...form, staffCount: e.target.value })} />
             </div>
           </div>
           <DialogFooter>

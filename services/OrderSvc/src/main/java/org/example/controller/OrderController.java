@@ -76,7 +76,7 @@ public class OrderController {
     public ResponseEntity<Void> cancelOrder(
             @PathVariable Long id,
             @RequestHeader("X-Tenant-Id") String tenantId
-    ) throws IllegalAccessException {
+    ) {
         orderService.cancelOrder(id, tenantId);
         return ResponseEntity.noContent().build();
     }

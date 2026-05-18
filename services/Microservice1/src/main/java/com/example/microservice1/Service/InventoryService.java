@@ -190,6 +190,7 @@ public class InventoryService {
         if (request.getUnitPrice() != null) inventory.setUnitPrice(request.getUnitPrice());
         if (request.getWarehouseId() != null) inventory.setWarehouseId(request.getWarehouseId());
         if (request.getLocation() != null) inventory.setLocation(request.getLocation());
+        if (request.getInventoryStatus() != null) inventory.setInventoryStatus(request.getInventoryStatus());
 
         Inventory saved = inventoryRepository.save(inventory);
         log.info("Updated inventory for SKU: {}", sku);

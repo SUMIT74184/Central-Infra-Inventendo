@@ -54,4 +54,6 @@ public class InventoryRequest{
 
     private String tenantId;
 
+    private String inventoryStatus;
+
 }

@@ -32,6 +32,8 @@ public class StandaloneInvoiceRequest {
     private String companyName;
     private String companyAddress;
     private BigDecimal taxRate;
+    private String taxName;
+    private String logoUrl;
     private BigDecimal discountAmount;
     
     private LocalDateTime dueDate;

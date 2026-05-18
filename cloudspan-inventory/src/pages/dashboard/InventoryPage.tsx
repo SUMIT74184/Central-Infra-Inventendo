@@ -11,6 +11,7 @@ import EditInventoryDialog from "@/components/dialogs/EditInventoryDialog";
 import ViewInventoryDialog from "@/components/dialogs/ViewInventoryDialog";
 import { toast } from "sonner";
 import { useInventory, useDeleteInventory, type InventoryItem } from "@/hooks/useInventory";
+import apiClient from "@/api/client";
 
 const statusStyle: Record<string, string> = {
   "NORMAL": "bg-success/10 text-success",
@@ -55,12 +56,24 @@ const InventoryPage: React.FC = () => {
 
   const deleteInventory = useDeleteInventory();
 
+  const handleUpdateStatus = async (sku: string, status: string) => {
+    try {
+      const response = await apiClient.get(`/api/v1/inventory/${sku}`);
+      const item = response.data;
+      await apiClient.put(`/api/v1/inventory/${sku}`, { ...item, inventoryStatus: status });
+      toast.success(`Status updated to ${status}`);
+      refetch();
+    } catch (error) {
+      toast.error("Failed to update status");
+    }
+  };
+
   const toggleFilter = (arr: string[], val: string, setter: React.Dispatch<React.SetStateAction<string[]>>) => {
     setter(arr.includes(val) ? arr.filter((v) => v !== val) : [...arr, val]);
   };
 
   // Derive dynamic categories from API data
-  const categoryOptions = [...new Set(inventoryData.map((i) => i.category).filter(Boolean))].map((c) => ({ label: c, value: c }));
+  const categoryOptions = [...new Set(inventoryData.map((i) => i.category || "General"))].map((c) => ({ label: c, value: c }));
 
   const filtered = inventoryData.filter((i) => {
     const matchSearch = i.productName.toLowerCase().includes(search.toLowerCase()) || i.sku.toLowerCase().includes(search.toLowerCase());
@@ -132,7 +145,7 @@ const InventoryPage: React.FC = () => {
                 <td><input type="checkbox" checked={selected.includes(item.sku)} onChange={() => toggleSelect(item.sku)} className="h-4 w-4 rounded border-input accent-primary" /></td>
                 <td className="font-mono text-xs">{item.sku}</td>
                 <td className="font-medium">{item.productName}</td>
-                <td className="text-muted-foreground">{item.category || "—"}</td>
+                <td className="text-muted-foreground">{item.category || "General"}</td>
                 <td className="text-muted-foreground">{item.warehouseName || item.warehouseId}</td>
                 <td className="font-medium">{item.quantity.toLocaleString()}</td>
                 <td className="text-muted-foreground">{item.reservedQuantity}</td>
@@ -147,6 +160,9 @@ const InventoryPage: React.FC = () => {
                       <DropdownMenuItem onClick={() => { setViewItem(item); setViewOpen(true); }}><Eye className="h-4 w-4 mr-2" /> View Details</DropdownMenuItem>
                       <DropdownMenuItem onClick={() => { setEditItem(item); setEditOpen(true); }}><Edit className="h-4 w-4 mr-2" /> Edit Item</DropdownMenuItem>
                       <DropdownMenuItem onClick={() => { navigator.clipboard.writeText(item.sku); toast.success(`SKU ${item.sku} copied`); }}><Copy className="h-4 w-4 mr-2" /> Copy SKU</DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem onClick={() => handleUpdateStatus(item.sku, 'ACTIVE')}>Mark as Active</DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => handleUpdateStatus(item.sku, 'INACTIVE')}>Mark as Inactive</DropdownMenuItem>
                       <DropdownMenuSeparator />
                       <DropdownMenuItem className="text-destructive" onClick={() => { setDeleteItem({ name: item.productName, sku: item.sku }); setDeleteOpen(true); }}>
                         <Trash2 className="h-4 w-4 mr-2" /> Delete

@@ -10,6 +10,7 @@ import FilterDropdown from "@/components/dialogs/FilterDropdown";
 import ViewOrderDialog from "@/components/dialogs/ViewOrderDialog";
 import { toast } from "sonner";
 import { useOrders, useUpdateOrderStatus, useCancelOrder, type Order } from "@/hooks/useOrders";
+import { useWarehouses } from "@/hooks/useWarehouses";
 
 const statusStyle: Record<string, string> = {
   PENDING: "bg-warning/10 text-warning",
@@ -29,6 +30,7 @@ const statusOptions = [
 
 const OrdersPage: React.FC = () => {
   const { data: ordersData = [], isLoading, isError, refetch } = useOrders();
+  const { data: warehouses = [] } = useWarehouses();
   const updateStatus = useUpdateOrderStatus();
   const cancelOrder = useCancelOrder();
 
@@ -126,7 +128,9 @@ const OrdersPage: React.FC = () => {
                     "bg-muted text-muted-foreground"
                   }`}>{order.priority ?? "NORMAL"}</span>
                 </td>
-                <td className="text-muted-foreground">{order.warehouseId ?? "—"}</td>
+                <td className="text-muted-foreground">
+                  {warehouses.find(w => String(w.id) === order.warehouseId || w.warehouseCode === order.warehouseId)?.name || order.warehouseId || "—"}
+                </td>
                 <td><span className={`status-badge ${statusStyle[order.status] ?? "bg-muted text-muted-foreground"}`}>{order.status}</span></td>
                 <td className="font-medium">${Number(order.totalAmount).toFixed(2)}</td>
                 <td className="text-muted-foreground whitespace-nowrap">{new Date(order.createdAt).toLocaleDateString()}</td>

@@ -7,6 +7,7 @@ import org.example.dto.*;
 import org.example.dto.TenantValidationResponse;
 import org.example.exception.InsufficientInventoryException;
 import org.example.exception.OrderNotFoundException;
+import org.example.exception.OrderCancellationException;
 import org.example.model.Order;
 import org.example.model.OrderItem;
 import org.example.repository.OrderRepository;
@@ -165,7 +166,6 @@ public class OrderService {
     }
 
     @Transactional
-    @Cacheable(value = "order", key = "#id + '-' + #tenantId")
     public OrderResponse updateOrderStatus(Long id, String status, String tenantId) {
         Order order = orderRepository.findById(id)
                 .orElseThrow(() -> new OrderNotFoundException("Order not found with id: " + id));
@@ -178,17 +178,26 @@ public class OrderService {
         order.setStatus(newStatus);
         Order updatedOrder = orderRepository.save(order);
 
+        List<OrderEventProducer.OrderItemEvent> itemEvents = updatedOrder.getOrderItems().stream()
+                .map(item -> OrderEventProducer.OrderItemEvent.builder()
+                        .productId(item.getProductId())
+                        .productSku(item.getProductSku())
+                        .quantity(item.getQuantity())
+                        .build())
+                .collect(Collectors.toList());
+
         eventProducer.publishOrderStatusChangedEvent(
                 updatedOrder.getId(),
                 updatedOrder.getOrderNumber(),
-                status);
+                status,
+                itemEvents);
 
         return mapToResponse(updatedOrder);
     }
 
     @Transactional
     @CacheEvict(value = "orders", key = "#id + '-' + #tenantId")
-    public void cancelOrder(Long id, String tenantId) throws IllegalAccessException {
+    public void cancelOrder(Long id, String tenantId) {
         Order order = orderRepository.findById(id)
                 .orElseThrow(() -> new OrderNotFoundException("Order not found with id: " + id));
 
@@ -198,7 +207,7 @@ public class OrderService {
 
         if (order.getStatus() == Order.OrderStatus.SHIPPED ||
                 order.getStatus() == Order.OrderStatus.DELIVERED) {
-            throw new IllegalAccessException("Cannot cancel order in status: " + order.getStatus());
+            throw new OrderCancellationException("Cannot cancel order in status: " + order.getStatus());
 
         }
         releaseReservedInventory(order);

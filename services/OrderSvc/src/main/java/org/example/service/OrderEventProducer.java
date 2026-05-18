@@ -6,6 +6,7 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -57,13 +58,14 @@ public class OrderEventProducer {
         }
     }
 
-    public void publishOrderStatusChangedEvent(Long orderId, String orderNumber, String status) {
+    public void publishOrderStatusChangedEvent(Long orderId, String orderNumber, String status, List<OrderItemEvent> items) {
         try {
             OrderEvent event = OrderEvent.builder()
                     .orderId(orderId)
                     .orderNumber(orderNumber)
                     .eventType("ORDER_STATUS_CHANGED")
                     .status(status)
+                    .items(items)
                     .build();
 
             kafkaTemplate.send(ORDER_CREATED_TOPIC, orderNumber, event);
@@ -88,5 +90,16 @@ public class OrderEventProducer {
         private String currency;
         private String reason;
         private String description;
+        private List<OrderItemEvent> items;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class OrderItemEvent {
+        private Long productId;
+        private String productSku;
+        private Integer quantity;
     }
 }
