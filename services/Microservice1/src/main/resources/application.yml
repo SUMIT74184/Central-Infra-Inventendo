@@ -65,3 +65,9 @@ logging:
   level:
     com.inventory: DEBUG
     org.springframework.kafka: INFO
+
+agent:
+  reorder:
+    enabled: true
+    interval-ms: 900000
+    min-reorder-qty: 10

@@ -190,6 +190,8 @@ public class OrderService {
                 updatedOrder.getId(),
                 updatedOrder.getOrderNumber(),
                 status,
+                updatedOrder.getTenantId(),
+                updatedOrder.getWarehouseId(),
                 itemEvents);
 
         return mapToResponse(updatedOrder);

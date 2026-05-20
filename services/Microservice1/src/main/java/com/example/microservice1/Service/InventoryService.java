@@ -189,6 +189,8 @@ public class InventoryService {
         if (request.getMaxStockLevel() != null) inventory.setMaxStockLevel(request.getMaxStockLevel());
         if (request.getUnitPrice() != null) inventory.setUnitPrice(request.getUnitPrice());
         if (request.getWarehouseId() != null) inventory.setWarehouseId(request.getWarehouseId());
+        if (request.getWarehouseName() != null) inventory.setWarehouseName(request.getWarehouseName());
+        if (request.getCategory() != null) inventory.setCategory(request.getCategory());
         if (request.getLocation() != null) inventory.setLocation(request.getLocation());
         if (request.getInventoryStatus() != null) inventory.setInventoryStatus(request.getInventoryStatus());
 
@@ -206,5 +208,10 @@ public class InventoryService {
         log.info("Deleted inventory for SKU: {}", sku);
     }
 
+    public InventoryResponse getInventoryById(Long id) {
+        Inventory inventory = inventoryRepository.findById(id)
+                .orElseThrow(() -> new InventoryNotFoundException("Inventory not found for ID: " + id));
+        return InventoryResponse.fromEntity(inventory);
+    }
 
 }

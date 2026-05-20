@@ -92,7 +92,23 @@ const EditInventoryDialog: React.FC<EditInventoryDialogProps> = ({ open, onOpenC
             </div>
             <div className="space-y-2">
               <Label htmlFor="edit-category">Category *</Label>
-              <Input id="edit-category" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} required />
+              <Select value={form.category} onValueChange={(v) => setForm({ ...form, category: v })}>
+                <SelectTrigger id="edit-category"><SelectValue placeholder="Select category" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Electronics">Electronics</SelectItem>
+                  <SelectItem value="Peripherals">Peripherals</SelectItem>
+                  <SelectItem value="Accessories">Accessories</SelectItem>
+                  <SelectItem value="Components">Components</SelectItem>
+                  <SelectItem value="Office Supplies">Office Supplies</SelectItem>
+                  <SelectItem value="Networking">Networking</SelectItem>
+                  <SelectItem value="Storage Devices">Storage Devices</SelectItem>
+                  <SelectItem value="Audio & Video">Audio & Video</SelectItem>
+                  <SelectItem value="Power Management">Power Management</SelectItem>
+                  <SelectItem value="Smart Home">Smart Home</SelectItem>
+                  <SelectItem value="Lighting">Lighting</SelectItem>
+                  <SelectItem value="General">General</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
           </div>
           

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ArrowLeftRight, ArrowUp, ArrowDown, RotateCcw, Search, Plus, Download, Loader2, RefreshCw } from "lucide-react";
+import { ArrowLeftRight, ArrowUp, ArrowDown, RotateCcw, Search, Plus, Download, Loader2, RefreshCw, SlidersHorizontal } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import AddMovementDialog from "@/components/dialogs/AddMovementDialog";
@@ -90,7 +90,7 @@ const MovementsPage: React.FC = () => {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input placeholder="Search movements..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9 bg-card" />
         </div>
-        <FilterDropdown label="Type" options={typeOptions} selected={typeFilter} onToggle={(v) => setTypeFilter((p) => p.includes(v) ? p.filter((s) => s !== v) : [...p, v])} />
+        <FilterDropdown label="Type" options={typeOptions} selected={typeFilter} onToggle={(v) => setTypeFilter((p) => p.includes(v) ? p.filter((s) => s !== v) : [...p, v])} icon={SlidersHorizontal} />
       </div>
 
       <div className="bg-card rounded-lg border shadow-card overflow-x-auto">

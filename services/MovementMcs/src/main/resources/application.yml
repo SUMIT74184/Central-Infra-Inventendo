@@ -48,3 +48,10 @@ logging:
   level:
     com.movement: DEBUG
     org.springframework.kafka: INFO
+
+agent:
+  stock-transfer:
+    enabled: true
+    cron: "0 0 0 * * *"
+    min-transfer-qty: 20
+    overstock-threshold: 0.85

@@ -66,3 +66,9 @@ logging:
   level:
     com.app.alertsvc: DEBUG
     org.springframework.kafka: INFO
+
+agent:
+  anomaly-detector:
+    enabled: true
+    large-change-pct: 50
+    large-change-abs: 100

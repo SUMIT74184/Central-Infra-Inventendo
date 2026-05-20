@@ -58,13 +58,15 @@ public class OrderEventProducer {
         }
     }
 
-    public void publishOrderStatusChangedEvent(Long orderId, String orderNumber, String status, List<OrderItemEvent> items) {
+    public void publishOrderStatusChangedEvent(Long orderId, String orderNumber, String status, String tenantId, String warehouseId, List<OrderItemEvent> items) {
         try {
             OrderEvent event = OrderEvent.builder()
                     .orderId(orderId)
                     .orderNumber(orderNumber)
                     .eventType("ORDER_STATUS_CHANGED")
                     .status(status)
+                    .tenantId(tenantId)
+                    .warehouseId(warehouseId)
                     .items(items)
                     .build();
 
@@ -85,6 +87,7 @@ public class OrderEventProducer {
         private String eventType;
         private String status;
         private String tenantId;
+        private String warehouseId;
         private String userId;
         private BigDecimal amount;
         private String currency;

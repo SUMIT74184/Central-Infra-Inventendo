@@ -46,12 +46,21 @@ const EditWarehouseDialog: React.FC<EditWarehouseDialogProps> = ({ open, onOpenC
       await updateWarehouse.mutateAsync({
         id: warehouse.id,
         payload: {
+          warehouseCode: warehouse.warehouseCode,
           name: form.name,
           location: form.location,
           type: form.type,
           capacity: Number(form.capacity),
-          managerName: form.managerName,
+          currentUtilization: warehouse.currentUtilization ?? 0,
+          managerName: form.managerName || "N/A",
           status: form.status,
+          address: warehouse.address || "",
+          city: warehouse.city || form.location,
+          state: warehouse.state || "",
+          country: warehouse.country || "",
+          zipCode: warehouse.zipCode || "",
+          contactNumber: warehouse.contactNumber || "",
+          email: warehouse.email || "warehouse@example.com",
         }
       });
       toast.success("Warehouse updated successfully");

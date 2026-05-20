@@ -90,6 +90,14 @@ const AddInventoryDialog: React.FC<AddInventoryDialogProps> = ({ open, onOpenCha
                   <SelectItem value="Peripherals">Peripherals</SelectItem>
                   <SelectItem value="Accessories">Accessories</SelectItem>
                   <SelectItem value="Components">Components</SelectItem>
+                  <SelectItem value="Office Supplies">Office Supplies</SelectItem>
+                  <SelectItem value="Networking">Networking</SelectItem>
+                  <SelectItem value="Storage Devices">Storage Devices</SelectItem>
+                  <SelectItem value="Audio & Video">Audio & Video</SelectItem>
+                  <SelectItem value="Power Management">Power Management</SelectItem>
+                  <SelectItem value="Smart Home">Smart Home</SelectItem>
+                  <SelectItem value="Lighting">Lighting</SelectItem>
+                  <SelectItem value="General">General</SelectItem>
                 </SelectContent>
               </Select>
             </div>

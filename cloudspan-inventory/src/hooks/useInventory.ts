@@ -18,6 +18,7 @@ export interface InventoryItem {
   location: string;
   status: string;
   lowstock: boolean;
+  inventoryStatus?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -34,6 +35,7 @@ export interface CreateInventoryPayload {
   warehouseName: string;
   category: string;
   location?: string;
+  inventoryStatus?: string;
 }
 
 export interface PaginatedResponse<T> {

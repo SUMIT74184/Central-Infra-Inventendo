@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Package, Plus, Search, Download, MoreHorizontal, Edit, Trash2, Eye, Copy, Loader2, RefreshCw } from "lucide-react";
+import { Package, Plus, Search, Download, MoreHorizontal, Edit, Trash2, Eye, Copy, Loader2, RefreshCw, Tag, Activity, SlidersHorizontal, Layers } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import AddInventoryDialog from "@/components/dialogs/AddInventoryDialog";
 import ExportDialog from "@/components/dialogs/ExportDialog";
@@ -52,6 +52,7 @@ const InventoryPage: React.FC = () => {
   
   const [categoryFilter, setCategoryFilter] = useState<string[]>([]);
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
+  const [inventoryStatusFilter, setInventoryStatusFilter] = useState<string[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
 
   const deleteInventory = useDeleteInventory();
@@ -60,7 +61,20 @@ const InventoryPage: React.FC = () => {
     try {
       const response = await apiClient.get(`/api/v1/inventory/${sku}`);
       const item = response.data;
-      await apiClient.put(`/api/v1/inventory/${sku}`, { ...item, inventoryStatus: status });
+      await apiClient.put(`/api/v1/inventory/${sku}`, { 
+        sku: item.sku,
+        productName: item.productName,
+        description: item.description,
+        quantity: item.quantity,
+        reorderLevel: item.reorderLevel,
+        maxStockLevel: item.maxStockLevel,
+        unitPrice: item.unitPrice,
+        warehouseId: item.warehouseId,
+        warehouseName: item.warehouseName,
+        category: item.category,
+        location: item.location,
+        inventoryStatus: status 
+      });
       toast.success(`Status updated to ${status}`);
       refetch();
     } catch (error) {
@@ -75,11 +89,17 @@ const InventoryPage: React.FC = () => {
   // Derive dynamic categories from API data
   const categoryOptions = [...new Set(inventoryData.map((i) => i.category || "General"))].map((c) => ({ label: c, value: c }));
 
+  const generalStatusOptions = [
+    { label: "Active", value: "ACTIVE" },
+    { label: "Inactive", value: "INACTIVE" },
+  ];
+
   const filtered = inventoryData.filter((i) => {
     const matchSearch = i.productName.toLowerCase().includes(search.toLowerCase()) || i.sku.toLowerCase().includes(search.toLowerCase());
-    const matchCategory = categoryFilter.length === 0 || categoryFilter.includes(i.category);
+    const matchCategory = categoryFilter.length === 0 || categoryFilter.includes(i.category || "General");
     const matchStatus = statusFilter.length === 0 || statusFilter.includes(i.status);
-    return matchSearch && matchCategory && matchStatus;
+    const matchInventoryStatus = inventoryStatusFilter.length === 0 || inventoryStatusFilter.includes(i.inventoryStatus || "ACTIVE");
+    return matchSearch && matchCategory && matchStatus && matchInventoryStatus;
   });
 
   const toggleSelect = (sku: string) => setSelected((prev) => prev.includes(sku) ? prev.filter((s) => s !== sku) : [...prev, sku]);
@@ -127,8 +147,9 @@ const InventoryPage: React.FC = () => {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input placeholder="Search by name or SKU..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9 bg-card" />
         </div>
-        <FilterDropdown label="Category" options={categoryOptions} selected={categoryFilter} onToggle={(v) => toggleFilter(categoryFilter, v, setCategoryFilter)} />
-        <FilterDropdown label="Status" options={statusOptions} selected={statusFilter} onToggle={(v) => toggleFilter(statusFilter, v, setStatusFilter)} />
+        <FilterDropdown label="Category" options={categoryOptions} selected={categoryFilter} onToggle={(v) => toggleFilter(categoryFilter, v, setCategoryFilter)} icon={Tag} />
+        <FilterDropdown label="Status" options={generalStatusOptions} selected={inventoryStatusFilter} onToggle={(v) => toggleFilter(inventoryStatusFilter, v, setInventoryStatusFilter)} icon={Activity} />
+        <FilterDropdown label="Stock Level" options={statusOptions} selected={statusFilter} onToggle={(v) => toggleFilter(statusFilter, v, setStatusFilter)} icon={SlidersHorizontal} />
       </div>
 
       <div className="bg-card rounded-lg border shadow-card overflow-x-auto">
@@ -136,7 +157,7 @@ const InventoryPage: React.FC = () => {
           <thead>
             <tr>
               <th className="w-10"><input type="checkbox" checked={selected.length === filtered.length && filtered.length > 0} onChange={selectAll} className="h-4 w-4 rounded border-input accent-primary" /></th>
-              <th>SKU</th><th>Product Name</th><th>Category</th><th>Warehouse</th><th>Qty</th><th>Reserved</th><th>Price</th><th>Status</th><th></th>
+              <th>SKU</th><th>Product Name</th><th>Category</th><th>Warehouse</th><th>Qty</th><th>Reserved</th><th>Price</th><th>Stock Level</th><th>Status</th><th></th>
             </tr>
           </thead>
           <tbody>
@@ -151,6 +172,15 @@ const InventoryPage: React.FC = () => {
                 <td className="text-muted-foreground">{item.reservedQuantity}</td>
                 <td>${Number(item.unitPrice).toFixed(2)}</td>
                 <td><span className={`status-badge ${statusStyle[item.status] ?? "bg-muted text-muted-foreground"}`}>{statusLabel[item.status] ?? item.status}</span></td>
+                <td>
+                  <span className={`status-badge ${
+                    (item.inventoryStatus || "ACTIVE") === "ACTIVE" 
+                      ? "bg-success/10 text-success" 
+                      : "bg-muted text-muted-foreground"
+                  }`}>
+                    {item.inventoryStatus || "ACTIVE"}
+                  </span>
+                </td>
                 <td>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
@@ -173,7 +203,7 @@ const InventoryPage: React.FC = () => {
               </tr>
             ))}
             {filtered.length === 0 && (
-              <tr><td colSpan={10} className="text-center text-muted-foreground py-12">No inventory items found</td></tr>
+              <tr><td colSpan={11} className="text-center text-muted-foreground py-12">No inventory items found</td></tr>
             )}
           </tbody>
         </table>

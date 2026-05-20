@@ -1,7 +1,7 @@
 import React from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuCheckboxItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
-import { Filter } from "lucide-react";
+import { Filter, LucideIcon } from "lucide-react";
 
 interface FilterOption {
   label: string;
@@ -13,16 +13,18 @@ interface Props {
   options: FilterOption[];
   selected: string[];
   onToggle: (value: string) => void;
+  icon?: LucideIcon;
 }
 
-const FilterDropdown: React.FC<Props> = ({ label, options, selected, onToggle }) => {
+const FilterDropdown: React.FC<Props> = ({ label, options, selected, onToggle, icon: Icon = Filter }) => {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="icon" className="relative">
-          <Filter className="h-4 w-4" />
+        <Button variant="outline" className="relative gap-2 px-3 h-10">
+          <Icon className="h-4 w-4 text-muted-foreground" />
+          <span>{label}</span>
           {selected.length > 0 && (
-            <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] text-primary-foreground">
+            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[10px] text-primary-foreground font-medium">
               {selected.length}
             </span>
           )}

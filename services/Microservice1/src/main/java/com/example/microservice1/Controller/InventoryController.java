@@ -138,5 +138,36 @@ public class InventoryController {
         return ResponseEntity.noContent().build();
     }
 
+    @GetMapping("/product/{productId}")
+    public ResponseEntity<InventoryResponse> getInventoryById(
+            @PathVariable Long productId
+    ) {
+        InventoryResponse response = inventoryService.getInventoryById(productId);
+        return ResponseEntity.ok(response);
+    }
+
+    @PutMapping("/reserve/{productId}")
+    public ResponseEntity<Boolean> reserveStockById(
+            @PathVariable Long productId,
+            @RequestParam("quantity") Integer quantity,
+            @RequestHeader(value = "X-Tenant-Id", required = false) String tenantId
+    ) {
+        InventoryResponse item = inventoryService.getInventoryById(productId);
+        String resolvedTenantId = tenantId != null ? tenantId : item.getTenantId();
+        inventoryService.reserveStock(item.getSku(), quantity, resolvedTenantId);
+        return ResponseEntity.ok(true);
+    }
+
+    @PutMapping("/release/{productId}")
+    public ResponseEntity<Void> releaseStockById(
+            @PathVariable Long productId,
+            @RequestParam("quantity") Integer quantity,
+            @RequestHeader(value = "X-Tenant-Id", required = false) String tenantId
+    ) {
+        InventoryResponse item = inventoryService.getInventoryById(productId);
+        String resolvedTenantId = tenantId != null ? tenantId : item.getTenantId();
+        inventoryService.releaseReservedStock(item.getSku(), quantity, resolvedTenantId);
+        return ResponseEntity.ok().build();
+    }
 
 }

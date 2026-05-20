@@ -28,4 +28,10 @@ public class InventoryClientFallback implements InventoryClient {
     public void releaseInventory(Long productId, Integer quantity) {
         // Do nothing
     }
+
+    @Override
+    public boolean checkAvailability(String sku, Integer quantity, String warehouseId, String tenantId) {
+        return false;
+    }
 }
+

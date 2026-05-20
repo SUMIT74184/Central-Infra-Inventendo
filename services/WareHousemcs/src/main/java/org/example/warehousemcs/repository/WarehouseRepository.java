@@ -26,4 +26,7 @@ public interface WarehouseRepository extends JpaRepository<Warehouse,Long> {
     List<Warehouse>findAvailableWarehouses(String tenantId);
 
     boolean existsByWarehouseCodeAndTenantId(String warehouseCode, String tenantId);
+
+    @Query("SELECT DISTINCT w.tenantId FROM Warehouse w")
+    List<String> findDistinctTenantIds();
 }

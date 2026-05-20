@@ -39,7 +39,6 @@ public interface InventoryRepository extends JpaRepository<Inventory,Long> {
     @Query("UPDATE Inventory  i SET i.reservedQuantity = i.reservedQuantity - :quantity, i.quantity = i.quantity - :quantity WHERE i.sku=:sku")
     int releaseStock(@Param("sku") String sku, @Param("quantity") Integer quantity);
 
-
-
-
+    @Query("SELECT DISTINCT i.tenantId FROM Inventory i")
+    List<String> findDistinctTenantIds();
 }

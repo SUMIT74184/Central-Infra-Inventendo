@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ShoppingCart, Plus, Search, Download, MoreHorizontal, Eye, Edit, Trash2, RefreshCw, Loader2 } from "lucide-react";
+import { ShoppingCart, Plus, Search, Download, MoreHorizontal, Eye, Edit, Trash2, RefreshCw, Loader2, SlidersHorizontal } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import AddOrderDialog from "@/components/dialogs/AddOrderDialog";
 import ExportDialog from "@/components/dialogs/ExportDialog";
@@ -105,7 +105,7 @@ const OrdersPage: React.FC = () => {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input placeholder="Search orders..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9 bg-card" />
         </div>
-        <FilterDropdown label="Status" options={statusOptions} selected={statusFilter} onToggle={(v) => setStatusFilter((p) => p.includes(v) ? p.filter((s) => s !== v) : [...p, v])} />
+        <FilterDropdown label="Status" options={statusOptions} selected={statusFilter} onToggle={(v) => setStatusFilter((p) => p.includes(v) ? p.filter((s) => s !== v) : [...p, v])} icon={SlidersHorizontal} />
       </div>
 
       <div className="bg-card rounded-lg border shadow-card overflow-x-auto">

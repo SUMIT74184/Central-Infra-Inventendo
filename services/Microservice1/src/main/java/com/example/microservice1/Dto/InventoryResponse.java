@@ -7,6 +7,10 @@ import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import com.fasterxml.jackson.databind.annotation.JsonSerialize;
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
+import com.fasterxml.jackson.datatype.jsr310.ser.LocalDateTimeSerializer;
+import com.fasterxml.jackson.datatype.jsr310.deser.LocalDateTimeDeserializer;
 
 @Data
 @AllArgsConstructor
@@ -29,8 +33,27 @@ public class InventoryResponse {
     private String status;
     private boolean Lowstock;
     private String inventoryStatus;
+    private String tenantId;
+    
+    @JsonSerialize(using = LocalDateTimeSerializer.class)
+    @JsonDeserialize(using = LocalDateTimeDeserializer.class)
     private LocalDateTime createdAt;
+    
+    @JsonSerialize(using = LocalDateTimeSerializer.class)
+    @JsonDeserialize(using = LocalDateTimeDeserializer.class)
     private LocalDateTime updatedAt;
+
+    public Long getProductId() {
+        return id;
+    }
+
+    public java.math.BigDecimal getPrice() {
+        return unitPrice;
+    }
+
+    public boolean isInStock() {
+        return availableQuantity != null && availableQuantity > 0;
+    }
 
     public static InventoryResponse fromEntity(Inventory inventory){
         InventoryResponse response =  new InventoryResponse();
@@ -48,6 +71,7 @@ public class InventoryResponse {
         response.setWarehouseName(inventory.getWarehouseName());
         response.setCategory(inventory.getCategory());
         response.setLocation(inventory.getLocation());
+        response.setTenantId(inventory.getTenantId());
         response.setLowstock(inventory.isLowStock());
         response.setInventoryStatus(inventory.getInventoryStatus());
         response.setCreatedAt(inventory.getCreatedAt());

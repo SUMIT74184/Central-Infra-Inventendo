@@ -62,11 +62,11 @@ resilience4j:
 
 inventory:
   service:
-    url: http://localhost:8080
+    url: ${INVENTORY_SERVICE_URL:http://inventory-service:8081}
 
 tenant:
   service:
-    url: http://localhost:8084
+    url: ${TENANT_SERVICE_URL:http://tenant-service:8084}
 
 management:
   endpoints:

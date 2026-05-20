@@ -13,6 +13,7 @@ import java.util.Optional;
 @Repository
 public interface StockMovementRepository extends JpaRepository<StockMovement, Long> {
         Optional<StockMovement> findByTenantIdAndIdempotencyKey(String tenantId, String idempotencyKey);
+        boolean existsByIdempotencyKey(String idempotencyKey);
         
         List<StockMovement> findByTenantIdOrderByCreatedAtDesc(String tenantId);
 

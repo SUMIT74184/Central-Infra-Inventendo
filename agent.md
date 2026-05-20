@@ -437,14 +437,14 @@ graph LR
 
 ## Implementation Priority
 
-| Phase | Agent | Complexity | Business Impact | Notes |
-|-------|-------|-----------|-----------------|-------|
-| **Phase 1** | Reorder Agent | Low | High | Already have `findLowStockItems` — just needs a scheduler wrapper |
-| **Phase 1** | Anomaly Detector | Medium | High | Kafka consumer already exists in AlertSvc — add detection rules |
-| **Phase 2** | Order Router | Medium | High | Needs Feign client to Warehouse service from OrderSvc |
-| **Phase 2** | Stock Transfer Agent | Medium | Medium | Needs cross-service inventory visibility |
-| **Phase 3** | Warehouse Optimizer | Medium | Medium | Depends on Phase 2 transfer infrastructure |
-| **Phase 4** | Demand Forecaster | High | Medium | Separate Python service, ML model training |
+| Phase | Agent | Complexity | Business Impact | Notes | Status |
+|-------|-------|-----------|-----------------|-------|--------|
+| **Phase 1** | Reorder Agent | Low | High | Already have `findLowStockItems` — just needs a scheduler wrapper | **Completed** |
+| **Phase 1** | Anomaly Detector | Medium | High | Kafka consumer already exists in AlertSvc — add detection rules | **Completed** |
+| **Phase 2** | Order Router | Medium | High | Needs Feign client to Warehouse service from OrderSvc | **Completed** |
+| **Phase 2** | Stock Transfer Agent | Medium | Medium | Needs cross-service inventory visibility | **Completed** |
+| **Phase 3** | Warehouse Optimizer | Medium | Medium | Depends on Phase 2 transfer infrastructure | **Completed** |
+| **Phase 4** | Demand Forecaster | High | Medium | Separate Python service, ML model training | Planned |
 
 ---
 

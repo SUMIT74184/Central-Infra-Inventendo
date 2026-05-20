@@ -38,6 +38,13 @@ export interface CreateWarehousePayload {
   zones?: number;
   staffCount?: number;
   tenantId?: string;
+  address?: string;
+  city?: string;
+  state?: string;
+  country?: string;
+  zipCode?: string;
+  contactNumber?: string;
+  email?: string;
 }
 
 export const useWarehouses = () => {

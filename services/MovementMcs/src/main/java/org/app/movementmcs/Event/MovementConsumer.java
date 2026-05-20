@@ -100,23 +100,45 @@ public class MovementConsumer {
         String status = (String) event.get("status");
         String orderNumber = (String) event.get("orderNumber");
 
-        if ("ORDER_STATUS_CHANGED".equals(eventType) && "SHIPPED".equals(status)) {
-            log.info("Movement: Order {} status changed to SHIPPED. Recording movement and updating stock.", orderNumber);
+        if ("ORDER_STATUS_CHANGED".equals(eventType) && ("PROCESSING".equals(status) || "SHIPPED".equals(status))) {
+            log.info("Movement: Order {} status changed to {}. Recording movement and updating stock.", orderNumber, status);
             
             List<Map<String, Object>> items = (List<Map<String, Object>>) event.get("items");
             if (items != null) {
+                String tenantId = (String) event.get("tenantId");
+                if (tenantId == null) {
+                    tenantId = "default";
+                }
+                
+                Long warehouseId = 0L;
+                if (event.get("warehouseId") != null) {
+                    try {
+                        warehouseId = ((Number) event.get("warehouseId")).longValue();
+                    } catch (Exception e) {
+                        log.warn("Failed to parse warehouseId from event", e);
+                    }
+                }
+
                 for (Map<String, Object> item : items) {
                     Long productId = ((Number) item.get("productId")).longValue();
                     String sku = (String) item.get("productSku");
                     Integer quantity = ((Number) item.get("quantity")).intValue();
                     
+                    String idempotencyKey = "OUT-" + orderNumber + "-" + productId;
+                    if (movementRepository.existsByIdempotencyKey(idempotencyKey)) {
+                        log.info("Movement: Outbound stock movement already recorded for product: {} in order: {}. Skipping to prevent double-deduction.", productId, orderNumber);
+                        continue;
+                    }
+                    
                     StockMovement movement = StockMovement.builder()
+                            .tenantId(tenantId)
                             .productId(productId)
+                            .warehouseId(warehouseId)
                             .movementType(StockMovement.MovementType.OUT)
                             .quantity(quantity)
                             .referenceNumber(orderNumber)
                             .performedBy("SYSTEM")
-                            .idempotencyKey("OUT-" + orderNumber + "-" + productId)
+                            .idempotencyKey(idempotencyKey)
                             .status(StockMovement.MovementStatus.COMPLETED)
                             .createdAt(LocalDateTime.now())
                             .build();
@@ -126,7 +148,7 @@ public class MovementConsumer {
                     
                     // Publish stock-moved event
                     org.app.movementmcs.Dto.StockUpdateEvent stockEvent = org.app.movementmcs.Dto.StockUpdateEvent.builder()
-                            .tenantId((String) event.get("tenantId"))
+                            .tenantId(tenantId)
                             .productId(productId)
                             .sku(sku)
                             .movementType(StockMovement.MovementType.OUT)
