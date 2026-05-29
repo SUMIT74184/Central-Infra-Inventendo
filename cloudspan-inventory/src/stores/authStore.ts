@@ -23,6 +23,7 @@ interface AuthState {
   register: (payload: RegisterPayload) => Promise<void>;
   logout: () => Promise<void>;
   setUser: (user: AuthUser, token: string) => void;
+  setTenantId: (tenantId: string | null) => void;
 }
 
 export interface RegisterPayload {
@@ -31,6 +32,7 @@ export interface RegisterPayload {
   email: string;
   password: string;
   tenantId: string;
+  orgId?: string;
   roles?: string[];
 }
 
@@ -103,6 +105,10 @@ const useAuthStore = create<AuthState>()(
       setUser: (user: AuthUser, token: string) => {
         localStorage.setItem("inv_access_token", token);
         set({ user, accessToken: token, tenantId: user.tenantId ?? null, isAuthenticated: true });
+      },
+
+      setTenantId: (tenantId: string | null) => {
+        set({ tenantId });
       },
     }),
     {

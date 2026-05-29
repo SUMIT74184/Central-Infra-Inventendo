@@ -38,8 +38,11 @@ public class User implements UserDetails {
     @Column(nullable = false)
     private String lastName;
 
-    @Column(nullable = false)
+    @Column(nullable = true)
     private String tenantId;
+
+    @Column(name = "org_id", nullable = true)
+    private String orgId;
 
     //OAUTH2 - provider
 

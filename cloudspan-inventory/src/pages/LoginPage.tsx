@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Package, Mail, Lock, ArrowRight, Loader2, Shield, Zap } from "lucide-react";
+import { Package, Mail, Lock, ArrowRight, Loader2, Shield } from "lucide-react";
 
 // loginWithProvider
 const LoginPage: React.FC = () => {
@@ -14,6 +14,7 @@ const LoginPage: React.FC = () => {
   const [passcode, setPasscode] = useState("");
   const [error, setError] = useState("");
   const [step, setStep] = useState<"email" | "passcode">("email");
+  const [roleToggle, setRoleToggle] = useState<"tenant" | "admin">("tenant");
 
   const handleEmailSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -43,16 +44,11 @@ const LoginPage: React.FC = () => {
     }
   };
 
-  // const handleProviderLogin = async (provider: "google" | "facebook") => {
-  //   try {
-  //     await loginWithProvider(provider);
-  //     const { useAuthStore } = await import("@/stores/authStore");
-  //     const role = useAuthStore.getState().user?.role;
-  //     navigate(role === "super_admin" ? "/super-admin" : role === "admin" ? "/admin" : "/dashboard");
-  //   } catch {
-  //     setError("Authentication failed");
-  //   }
-  // };
+
+  const handleProviderLogin = (provider: "google" | "facebook") => {
+    document.cookie = `oauth_role=${roleToggle}; path=/; max-age=300; SameSite=Lax`;
+    window.location.href = `http://localhost:8000/oauth2/authorization/${provider}`;
+  };
 
   return (
     <div className="flex min-h-screen">
@@ -190,6 +186,34 @@ const LoginPage: React.FC = () => {
             </form>
           )}
 
+          <div className="space-y-2">
+            <Label className="text-foreground">Sign In As</Label>
+            <div className="grid grid-cols-2 gap-2 p-1 bg-secondary rounded-lg border">
+              <button
+                type="button"
+                onClick={() => setRoleToggle("tenant")}
+                className={`py-2 text-xs font-semibold rounded-md transition-all flex items-center justify-center gap-1.5 ${
+                  roleToggle === "tenant"
+                    ? "bg-background text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Package className="h-3.5 w-3.5" /> Standard Tenant
+              </button>
+              <button
+                type="button"
+                onClick={() => setRoleToggle("admin")}
+                className={`py-2 text-xs font-semibold rounded-md transition-all flex items-center justify-center gap-1.5 ${
+                  roleToggle === "admin"
+                    ? "bg-background text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Shield className="h-3.5 w-3.5" /> Tenant Admin
+              </button>
+            </div>
+          </div>
+
           <div className="relative">
             <div className="absolute inset-0 flex items-center">
               <div className="w-full border-t" />
@@ -202,7 +226,7 @@ const LoginPage: React.FC = () => {
           <div className="grid grid-cols-2 gap-3">
             <Button
               variant="outline"
-              // onClick={() => handleProviderLogin("google")}
+              onClick={() => handleProviderLogin("google")}
               disabled={isLoading}
               className="h-11"
             >
@@ -216,7 +240,7 @@ const LoginPage: React.FC = () => {
             </Button>
             <Button
               variant="outline"
-              // onClick={() => handleProviderLogin("facebook")}
+              onClick={() => handleProviderLogin("facebook")}
               disabled={isLoading}
               className="h-11"
             >
@@ -227,44 +251,7 @@ const LoginPage: React.FC = () => {
             </Button>
           </div>
 
-          <div className="rounded-lg border bg-muted/50 p-4 space-y-3">
-            <p className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-              <Zap className="h-3.5 w-3.5 text-warning fill-warning" /> Quick Dev Login:
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="text-xs py-2 h-auto hover:bg-primary/10 hover:border-primary/50 transition-all flex items-center justify-center gap-1"
-                onClick={() => {
-                  setEmail("admin@tenant-tenant-1.local");
-                  setPasscode("ChangeMe@123");
-                  setStep("passcode");
-                  setError("");
-                }}
-              >
-                <Shield className="h-3.5 w-3.5" /> Tenant Admin
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="text-xs py-2 h-auto hover:bg-primary/10 hover:border-primary/50 transition-all flex items-center justify-center gap-1"
-                onClick={() => {
-                  setEmail("user@tenant-tenant-1.local");
-                  setPasscode("ChangeMe@123");
-                  setStep("passcode");
-                  setError("");
-                }}
-              >
-                <Package className="h-3.5 w-3.5" /> Standard Tenant
-              </Button>
-            </div>
-            <p className="text-[10px] text-muted-foreground text-center">
-              Clicking either button instantly fills credentials and forwards you to password!
-            </p>
-          </div>
+
           <p className="text-center text-xs text-muted-foreground">
             By signing in, you agree to our Terms of Service and Privacy Policy.
           </p>

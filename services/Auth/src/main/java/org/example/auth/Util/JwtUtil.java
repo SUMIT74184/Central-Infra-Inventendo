@@ -41,6 +41,7 @@ public class JwtUtil {
         Map<String,Object> extraClaims= new HashMap<>();
         extraClaims.put("userId",user.getId());
         extraClaims.put("tenantId",user.getTenantId());
+        extraClaims.put("orgId",user.getOrgId());
         extraClaims.put("roles",user.getRoles());
         extraClaims.put("firstName",user.getFirstName());
         extraClaims.put("tokenType","ACCESS");
@@ -85,7 +86,14 @@ public class JwtUtil {
     }
 
     public String extractTenantId(String token){
-        return extractClaim(token,claims->claims.get("TenantId",String.class));
+        return extractClaim(token,claims-> {
+            String val = claims.get("tenantId", String.class);
+            return val != null ? val : claims.get("TenantId", String.class);
+        });
+    }
+
+    public String extractOrgId(String token){
+        return extractClaim(token,claims->claims.get("orgId",String.class));
     }
 
     public Date extractExpiration(String token){

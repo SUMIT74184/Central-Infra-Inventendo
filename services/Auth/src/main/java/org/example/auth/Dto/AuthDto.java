@@ -35,6 +35,8 @@ public class AuthDto {
         @NotBlank(message = "Tenant ID is required")
         private String tenantId;
 
+        private String orgId;
+
         private Set<Role> roles;
     }
 
@@ -102,6 +104,8 @@ public class AuthDto {
         /** Optional — if provided, password is updated */
         @Size(min = 8, message = "Password must be at least 8 characters")
         private String newPassword;
+        private Set<Role> roles;
+        private Boolean enabled;
     }
 
 }

@@ -3,7 +3,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import useAuthStore from "@/stores/authStore";
 import { useAlerts } from "@/hooks/useAlerts";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { NavLink, useLocation } from "react-router-dom";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
   Package,
@@ -16,6 +16,7 @@ import {
   Shield,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   LogOut,
   Bell,
   Search,
@@ -29,6 +30,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import GlobalSearch from "@/components/GlobalSearch";
+import apiClient from "@/api/client";
+import { toast } from "sonner";
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
@@ -52,6 +55,7 @@ const adminNavItems = [
   { label: "Tenants", path: "/admin/tenants", icon: Building2 },
   { label: "All Inventory", path: "/admin/inventory", icon: Package },
   { label: "All Orders", path: "/admin/orders", icon: ShoppingCart },
+  { label: "All Warehouses", path: "/admin/warehouses", icon: Warehouse },
   { label: "Users", path: "/admin/users", icon: Users },
   { label: "Agents", path: "/admin/agents", icon: Bot },
   { label: "Billing", path: "/admin/billing", icon: CreditCard },
@@ -67,6 +71,7 @@ const superAdminNavItems = [
   { label: "Agent Fleet", path: "/super-admin/agents", icon: Bot },
   { label: "Global Inventory", path: "/super-admin/inventory", icon: Package },
   { label: "Global Orders", path: "/super-admin/orders", icon: ShoppingCart },
+  { label: "Global Warehouses", path: "/super-admin/warehouses", icon: Warehouse },
   { label: "Alert Service", path: "/super-admin/alerts", icon: Bell },
   { label: "Revenue & Billing", path: "/super-admin/billing", icon: CreditCard },
   { label: "Platform Settings", path: "/super-admin/settings", icon: Settings },
@@ -81,10 +86,38 @@ const roleBadge: Record<string, { label: string; icon: React.ElementType; classN
 const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
   const { user, logout } = useAuth();
   const location = useLocation();
+  const navigate = useNavigate();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const tenantId = useAuthStore((s) => s.tenantId) ?? "";
+  const { accessToken, setTenantId } = useAuthStore();
+  const [tenants, setTenants] = useState<any[]>([]);
+
+  const orgCode = React.useMemo(() => {
+    if (!accessToken) return "";
+    try {
+      const base64Url = accessToken.split(".")[1];
+      const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
+      const payload = JSON.parse(window.atob(base64));
+      return payload.orgId || "";
+    } catch {
+      return "";
+    }
+  }, [accessToken]);
+
+  useEffect(() => {
+    if (user?.role === "admin" && orgCode) {
+      apiClient.get(`/api/v1/tenants/org/${orgCode}`)
+        .then((res) => {
+          setTenants(res.data || []);
+        })
+        .catch((err) => {
+          console.error("Failed to load tenants", err);
+        });
+    }
+  }, [user?.role, orgCode]);
+
   const { data: alertsData = [] } = useAlerts(tenantId);
   const unacknowledgedCount = alertsData.filter((a) => a.status === "PENDING").length;
 
@@ -224,6 +257,38 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
             </div>
           </div>
           <div className="flex items-center gap-2">
+            {user?.role === "admin" && tenants.length > 0 && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="sm" className="flex items-center gap-2 border bg-card">
+                    <Building2 className="h-4 w-4 text-muted-foreground" />
+                    <span className="max-w-[150px] truncate">
+                      {tenants.find((t) => t.tenantCode === tenantId)?.tenantName || "Select Tenant"}
+                    </span>
+                    <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56">
+                  <DropdownMenuLabel>Switch Warehouse</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  {tenants.map((t) => (
+                    <DropdownMenuItem
+                      key={t.tenantCode}
+                      onClick={() => {
+                        setTenantId(t.tenantCode);
+                        toast.success(`Switched to ${t.tenantName}`);
+                        setTimeout(() => {
+                          window.location.reload();
+                        }, 500);
+                      }}
+                      className={`cursor-pointer ${t.tenantCode === tenantId ? "bg-accent font-medium text-accent-foreground" : ""}`}
+                    >
+                      {t.tenantName}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="icon" className="relative">
@@ -268,9 +333,23 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
               <DropdownMenuContent align="end">
                 <DropdownMenuLabel>My Account</DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem className="cursor-pointer"><Users className="mr-2 h-4 w-4"/> Manage Users</DropdownMenuItem>
-                <DropdownMenuItem className="cursor-pointer"><Shield className="mr-2 h-4 w-4"/> Manage Roles</DropdownMenuItem>
-                <DropdownMenuItem className="cursor-pointer"><Settings className="mr-2 h-4 w-4"/> Profile & Subscription</DropdownMenuItem>
+                {user?.role === "super_admin" && (
+                  <>
+                    <DropdownMenuItem className="cursor-pointer" onClick={() => navigate("/super-admin/users")}><Users className="mr-2 h-4 w-4"/> Manage Users</DropdownMenuItem>
+                    <DropdownMenuItem className="cursor-pointer" onClick={() => navigate("/super-admin/users")}><Shield className="mr-2 h-4 w-4"/> Manage Roles</DropdownMenuItem>
+                    <DropdownMenuItem className="cursor-pointer" onClick={() => navigate("/super-admin/settings")}><Settings className="mr-2 h-4 w-4"/> Profile & Subscription</DropdownMenuItem>
+                  </>
+                )}
+                {user?.role === "admin" && (
+                  <>
+                    <DropdownMenuItem className="cursor-pointer" onClick={() => navigate("/admin/users")}><Users className="mr-2 h-4 w-4"/> Manage Users</DropdownMenuItem>
+                    <DropdownMenuItem className="cursor-pointer" onClick={() => navigate("/admin/users")}><Shield className="mr-2 h-4 w-4"/> Manage Roles</DropdownMenuItem>
+                    <DropdownMenuItem className="cursor-pointer" onClick={() => navigate("/admin/settings")}><Settings className="mr-2 h-4 w-4"/> Profile & Subscription</DropdownMenuItem>
+                  </>
+                )}
+                {user?.role === "tenant" && (
+                  <DropdownMenuItem className="cursor-pointer" onClick={() => navigate("/dashboard/settings")}><Settings className="mr-2 h-4 w-4"/> Profile & Subscription</DropdownMenuItem>
+                )}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem className="text-destructive cursor-pointer" onClick={logout}><LogOut className="mr-2 h-4 w-4"/> Sign out</DropdownMenuItem>
               </DropdownMenuContent>

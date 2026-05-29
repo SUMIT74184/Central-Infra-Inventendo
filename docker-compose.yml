@@ -167,6 +167,10 @@ services:
       context: ./services/Auth
       dockerfile: Dockerfile
     container_name: auth-service
+    develop:
+      watch:
+        - action: rebuild
+          path: ./services/Auth/target
     ports:
       - "8081:8081"
     environment:
@@ -180,6 +184,10 @@ services:
       SPRING_DATA_REDIS_PORT: 6379
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-placeholder-id}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-placeholder-secret}
+      FACEBOOK_CLIENT_ID: ${FACEBOOK_CLIENT_ID:-placeholder-id}
+      FACEBOOK_CLIENT_SECRET: ${FACEBOOK_CLIENT_SECRET:-placeholder-secret}
     depends_on:
       postgres:
         condition: service_healthy
@@ -203,6 +211,10 @@ services:
       context: ./services/Microservice1
       dockerfile: Dockerfile
     container_name: inventory-service
+    develop:
+      watch:
+        - action: rebuild
+          path: ./services/Microservice1/target
     ports:
       - "8080:8081"
     environment:
@@ -231,6 +243,10 @@ services:
       context: ./services/MovementMcs
       dockerfile: Dockerfile
     container_name: movement-service
+    develop:
+      watch:
+        - action: rebuild
+          path: ./services/MovementMcs/target
     ports:
       - "8082:8082"
     environment:
@@ -264,6 +280,10 @@ services:
       context: ./services/OrderSvc
       dockerfile: Dockerfile
     container_name: order-service
+    develop:
+      watch:
+        - action: rebuild
+          path: ./services/OrderSvc/target
     ports:
       - "8083:8082"
     environment:
@@ -296,6 +316,10 @@ services:
       context: ./services/TenantMvc
       dockerfile: Dockerfile
     container_name: tenant-service
+    develop:
+      watch:
+        - action: rebuild
+          path: ./services/TenantMvc/target
     ports:
       - "8084:8084"
     environment:
@@ -324,6 +348,10 @@ services:
       context: ./services/WareHousemcs
       dockerfile: Dockerfile
     container_name: warehouse-service
+    develop:
+      watch:
+        - action: rebuild
+          path: ./services/WareHousemcs/target
     ports:
       - "8085:8080"
     environment:
@@ -353,6 +381,10 @@ services:
       context: ./services/Billing-Payment
       dockerfile: Dockerfile
     container_name: billing-service
+    develop:
+      watch:
+        - action: rebuild
+          path: ./services/Billing-Payment/target
     ports:
       - "8086:8086"
     environment:
@@ -384,6 +416,10 @@ services:
       context: ./services/AlertSvc
       dockerfile: Dockerfile
     container_name: alert-service
+    develop:
+      watch:
+        - action: rebuild
+          path: ./services/AlertSvc/target
     ports:
       - "8087:8087"
     environment:
@@ -417,6 +453,10 @@ services:
       context: ./api-gateway
       dockerfile: Dockerfile
     container_name: api-gateway
+    develop:
+      watch:
+        - action: rebuild
+          path: ./api-gateway/target
     ports:
       - "8000:8080"
     environment:

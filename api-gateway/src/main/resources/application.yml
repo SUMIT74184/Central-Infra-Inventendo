@@ -25,6 +25,16 @@ spring:
           predicates:
             - Path=/api/auth/**
 
+        - id: oauth2-auth
+          uri: ${AUTH_SERVICE_URL:http://auth-service:8081}
+          predicates:
+            - Path=/oauth2/**
+
+        - id: oauth2-login
+          uri: ${AUTH_SERVICE_URL:http://auth-service:8081}
+          predicates:
+            - Path=/login/oauth2/**
+
         - id: order
           uri: ${ORDER_SERVICE_URL:http://order-service:8082}
           predicates:

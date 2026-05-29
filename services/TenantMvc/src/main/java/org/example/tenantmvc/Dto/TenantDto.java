@@ -22,6 +22,8 @@ public class TenantDto {
     @Pattern(regexp = "^[a-z0-9-]+$", message = "Tenant code must contain only lowercase letters, numbers, and hyphens")
     private String tenantCode;
 
+    private String orgCode;
+
     @NotBlank(message = "Tenant name is required")
     @Size(max = 255, message = "Tenant name must not exceed 255 characters")
     private String tenantName;

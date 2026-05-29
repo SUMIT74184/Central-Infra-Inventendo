@@ -15,6 +15,7 @@ import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.web.authentication.SimpleUrlAuthenticationSuccessHandler;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -49,6 +50,9 @@ public class OAuth2LoginSuccessHandler extends SimpleUrlAuthenticationSuccessHan
     private final RedisTemplate<String,String> redisTemplate;
     private final KafkaTemplate<String,String>kafkaTemplate;
 
+    @Value("${app.frontend-url:http://localhost:5173}")
+    private String frontendUrl;
+
 
 
     @Override
@@ -78,7 +82,7 @@ public class OAuth2LoginSuccessHandler extends SimpleUrlAuthenticationSuccessHan
         //Publish kafka event for oauth login
         publishOAuth2LoginEvent(user);
 
-        String targetUrl = UriComponentsBuilder.fromUriString("http://localhost:3000/auth/callback")
+        String targetUrl = UriComponentsBuilder.fromUriString(frontendUrl + "/auth/callback")
                 .queryParam("access_token",accessToken)
                 .queryParam("refresh_token",refreshToken)
                 .queryParam("expires_in",900)

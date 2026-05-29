@@ -1,5 +1,6 @@
 server:
   port: 8081
+  forward-headers-strategy: framework
 
 spring:
   application:
@@ -34,17 +35,17 @@ spring:
       client:
         registration:
           google:
-            client-id: GOOGLE_CLIENT_ID
-            client-secret: GOOGLE_CLIENT_SECRET
+            client-id: ${GOOGLE_CLIENT_ID:placeholder-id}
+            client-secret: ${GOOGLE_CLIENT_SECRET:placeholder-secret}
             scope:
               - email
               - profile
-          github:
-            client-id: GITHUB_CLIENT_ID
-            client-secret: GITHUB_CLIENT_SECRET
+          facebook:
+            client-id: ${FACEBOOK_CLIENT_ID:placeholder-id}
+            client-secret: ${FACEBOOK_CLIENT_SECRET:placeholder-secret}
             scope:
-              - read:user
-              - user:email
+              - email
+              - public_profile
 #eureka:
 #  client:
 #    serviceUrl:

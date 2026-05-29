@@ -27,6 +27,9 @@ public class Tenant {
     @Column(nullable = false, unique = true, length = 50)
     private String tenantCode;
 
+    @Column(name = "org_code", nullable = false, length = 50)
+    private String orgCode;
+
     @Column(nullable = false, length =  255)
     private String tenantName;
 

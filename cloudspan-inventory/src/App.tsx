@@ -8,6 +8,7 @@ import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
 import LoginPage from "./pages/LoginPage";
 import SignupPage from "./pages/SignupPage";
+import AuthCallbackPage from "./pages/AuthCallbackPage";
 import ProtectedRoute from "./components/ProtectedRoute";
 import DashboardHome from "./pages/dashboard/DashboardHome";
 import InventoryPage from "./pages/dashboard/InventoryPage";
@@ -38,6 +39,7 @@ const App = () => (
             <Route path="/" element={<Index />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/signup" element={<SignupPage />} />
+            <Route path="/auth/callback" element={<AuthCallbackPage />} />
 
             {/* Tenant routes */}
             <Route element={<ProtectedRoute allowedRoles={["tenant"]} />}>
@@ -61,6 +63,7 @@ const App = () => (
               <Route path="/admin/agents" element={<AdminAgentsPage />} />
               <Route path="/admin/inventory" element={<InventoryPage />} />
               <Route path="/admin/orders" element={<OrdersPage />} />
+              <Route path="/admin/warehouses" element={<WarehousesPage />} />
               <Route path="/admin/billing" element={<BillingPage />} />
               <Route path="/admin/settings" element={<SettingsPage />} />
             </Route>
@@ -75,6 +78,7 @@ const App = () => (
               <Route path="/super-admin/agents" element={<AdminAgentsPage />} />
               <Route path="/super-admin/inventory" element={<InventoryPage />} />
               <Route path="/super-admin/orders" element={<OrdersPage />} />
+              <Route path="/super-admin/warehouses" element={<WarehousesPage />} />
               <Route path="/super-admin/alerts" element={<AlertsPage />} />
               <Route path="/super-admin/billing" element={<BillingPage />} />
               <Route path="/super-admin/settings" element={<SettingsPage />} />

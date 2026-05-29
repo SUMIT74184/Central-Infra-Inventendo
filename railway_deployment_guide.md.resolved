@@ -1,0 +1,118 @@
+# Railway Deployment Guide
+
+Deploying a complex microservices architecture to Railway involves translating your `docker-compose.yml` into individual Railway services. Railway does not run `docker-compose.yml` directly; instead, it hosts all your services within a single **Railway Project**, allowing them to communicate securely over a private network.
+
+Here is the step-by-step guide to deploying your entire stack (Backend + Frontend) to Railway.
+
+---
+
+## Prerequisites
+1. **GitHub Repository**: Push your entire monorepo (`Project-root`) to a GitHub repository.
+2. **Railway Account**: Sign up or log in to [Railway](https://railway.app/).
+3. **Railway CLI (Optional)**: Can be helpful, but this guide will focus on the GitHub integration which is the easiest.
+
+---
+
+## Step 1: Create a Railway Project & Provision Infrastructure
+
+Instead of using Docker images for your databases, it's best to use Railway's built-in managed databases.
+
+1. Go to your Railway Dashboard and click **+ New Project**.
+2. Select **Empty Project**.
+3. **Add PostgreSQL**: 
+   - Click **+ New** -> **Database** -> **Add PostgreSQL**.
+   - This replaces your `shared-postgres` container.
+4. **Add MySQL**:
+   - Click **+ New** -> **Database** -> **Add MySQL**.
+   - This replaces your `shared-mysql` container.
+5. **Add Redis**:
+   - Click **+ New** -> **Database** -> **Add Redis**.
+   - This replaces your `shared-redis` container.
+
+> [!NOTE]
+> Railway automatically generates credentials for these databases and injects them as environment variables (e.g., `DATABASE_URL`, `MYSQL_URL`, `REDIS_URL`).
+
+### Deploy Kafka & Zookeeper
+Since Railway doesn't offer managed Kafka, you'll deploy them using public Docker images.
+1. Click **+ New** -> **Docker Image**.
+2. Enter `confluentinc/cp-zookeeper:7.5.0`.
+3. In its settings, set the environment variables from your docker-compose (e.g., `ZOOKEEPER_CLIENT_PORT=2181`). 
+4. Repeat for Kafka using `confluentinc/cp-kafka:7.5.0` and set the corresponding `KAFKA_*` environment variables. 
+*(Note: Kafka networking on Railway can be tricky; make sure `KAFKA_ADVERTISED_LISTENERS` points to your internal Railway TCP proxy if services are communicating internally).*
+
+---
+
+## Step 2: Deploy the Microservices (Backend)
+
+For each microservice (`auth-service`, `inventory-service`, `order-service`, etc.) and the `api-gateway`, you will deploy from your GitHub repo.
+
+1. In your project, click **+ New** -> **GitHub Repo** and select your repository.
+2. Railway will ask you to configure the service. Since it's a monorepo, you must specify the **Root Directory** for each service.
+3. **Service Configuration (Example for Auth Service):**
+   - **Root Directory**: `/services/Auth`
+   - **Build Command**: Railway usually detects Spring Boot/Maven automatically. If not, set it to `./mvnw clean package -DskipTests`.
+   - **Start Command**: `java -jar target/*.jar`
+4. **Repeat this process** for:
+   - `/services/Microservice1` (Inventory)
+   - `/services/MovementMcs`
+   - `/services/OrderSvc`
+   - `/services/TenantMvc`
+   - `/services/WareHousemcs`
+   - `/services/Billing-Payment`
+   - `/services/AlertSvc`
+   - `/api-gateway`
+
+### Set Environment Variables for Backend
+For each service, go to the **Variables** tab and map your application properties to Railway's variables.
+
+Instead of hardcoding URLs, use **Railway Reference Variables** to dynamically link your databases:
+- **Spring Datasource URL**:
+  - Instead of `jdbc:postgresql://postgres:5432/auth_db`, use Railway's Postgres URL: `${{ Postgres.DATABASE_URL }}`.
+- **Service URLs (for API Gateway & Feign Clients)**:
+  - Inside Railway, services communicate via their internal domain names. E.g., `http://auth-service.railway.internal:8080`.
+  - Set `AUTH_SERVICE_URL=http://auth-service.railway.internal:8080` in the API Gateway variables.
+
+> [!TIP]
+> Ensure the port your Spring Boot app is listening on matches the port Railway expects. By default, Railway listens on the `PORT` environment variable. You may need to set `SERVER_PORT=${PORT}` in your Spring Boot variables.
+
+---
+
+## Step 3: Deploy the Frontend (React/Vite)
+
+You can host the frontend in the exact same Railway project.
+
+1. Click **+ New** -> **GitHub Repo** and select your repository.
+2. Go to **Settings** for this new service.
+3. Set the **Root Directory** to `/cloudspan-inventory`.
+4. Railway should automatically detect that it's a Node.js project (Vite/React).
+   - **Build Command**: `npm run build` or `yarn build`
+   - **Start Command**: Railway will serve the static files, or you can use a static provider like `npx serve -s dist`.
+5. **Environment Variables**:
+   - Set any `VITE_API_URL` to the **public URL** of your `api-gateway` service.
+
+---
+
+## Step 4: Expose Public Domains
+
+By default, Railway services are private. You only need to expose the services that users will interact with directly.
+
+1. **API Gateway**:
+   - Go to the API Gateway service -> **Settings** -> **Networking**.
+   - Click **Generate Domain**. This will give you a public URL (e.g., `api-gateway-production.up.railway.app`).
+   - Use this URL in your frontend's environment variables.
+2. **Frontend**:
+   - Go to the Frontend service (`cloudspan-inventory`) -> **Settings** -> **Networking**.
+   - Click **Generate Domain**. This is the URL you will visit in your browser to use the app.
+3. *(Keep all other microservices and databases private! Do not generate public domains for them unless debugging).*
+
+---
+
+## Summary Checklist
+- [ ] Created Railway Project
+- [ ] Provisioned Postgres, MySQL, and Redis via Railway Managed Databases
+- [ ] Added Zookeeper and Kafka via Docker Image option
+- [ ] Deployed all 8 microservices by pointing to their respective subdirectories
+- [ ] Deployed the API Gateway
+- [ ] Deployed the Frontend (`cloudspan-inventory`)
+- [ ] Configured internal networking references (`.railway.internal`) for inter-service communication
+- [ ] Generated public domains for API Gateway and Frontend

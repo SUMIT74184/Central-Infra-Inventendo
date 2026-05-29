@@ -12,6 +12,8 @@ import java.util.*;
 public interface TenantRepository extends JpaRepository<Tenant,Long> {
     Optional<Tenant> findByTenantCode(String tenantCode);
 
+    List<Tenant> findByOrgCode(String orgCode);
+
     boolean existsByTenantCode(String tenantCode);
 
     boolean existsByContactEmail(String contactEmail);

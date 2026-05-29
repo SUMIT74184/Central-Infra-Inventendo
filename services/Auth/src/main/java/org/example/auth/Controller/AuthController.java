@@ -172,6 +172,43 @@ public class AuthController {
     }
 
     /**
+     * Admin endpoint: Create a new user for the admin's tenant.
+     * Only TENANT_ADMIN or SUPER_ADMIN can call this.
+     */
+    @PostMapping("/users")
+    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'SUPER_ADMIN')")
+    public ResponseEntity<Map<String, Object>> createUser(
+            @RequestHeader("Authorization") String authHeader,
+            @Valid @RequestBody AuthDto.Register request) {
+        String token = authHeader.substring(7);
+        String adminTenantId = jwtUtil.extractTenantId(token);
+
+        User created = authService.registerUserFromAdmin(request, adminTenantId);
+
+        return ResponseEntity.status(HttpStatus.CREATED).body(toUserSummary(created));
+    }
+
+    /**
+     * Admin endpoint: Delete a user from the admin's tenant.
+     * Only TENANT_ADMIN or SUPER_ADMIN can call this.
+     */
+    @DeleteMapping("/users/{id}")
+    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'SUPER_ADMIN')")
+    public ResponseEntity<Map<String, Object>> deleteUser(
+            @RequestHeader("Authorization") String authHeader,
+            @PathVariable String id) {
+        String token = authHeader.substring(7);
+        String callerEmail = jwtUtil.extractEmail(token);
+
+        authService.deleteUser(id, callerEmail);
+
+        Map<String, Object> response = new HashMap<>();
+        response.put("success", true);
+        response.put("message", "User deleted successfully");
+        return ResponseEntity.ok(response);
+    }
+
+    /**
      * Health check endpoint for Kubernetes liveness/readiness probes.
      * Returns 200 OK if service is healthy.
      */
@@ -224,6 +261,8 @@ public class AuthController {
         result.put("email", updated.getEmail());
         result.put("firstName", updated.getFirstName());
         result.put("lastName", updated.getLastName());
+        result.put("roles", updated.getRoles());
+        result.put("enabled", updated.isEnabled());
         return ResponseEntity.ok(result);
     }
 }

@@ -52,6 +52,7 @@ public class AuthService {
                 .firstName(request.getFirstName())
                 .lastName(request.getLastName())
                 .tenantId(request.getTenantId())
+                .orgId(request.getOrgId())
                 .roles(roles)
                 .enabled(true)
                 .accountNonLocked(true)
@@ -258,22 +259,25 @@ public class AuthService {
 
     /**
      * Update user profile — called from PUT /api/auth/users/{id}.
-     * Only the user themselves or a SUPER_ADMIN may update a profile.
+     * Only the user themselves, a TENANT_ADMIN of the same tenant, or a SUPER_ADMIN may update a profile.
      */
     @Transactional
     public User updateUser(String id, AuthDto.UpdateUserRequest request, String callerEmail) {
         User caller = userRepository.findByEmail(callerEmail)
                 .orElseThrow(() -> new IllegalArgumentException("Caller not found"));
 
-        boolean isSuperAdmin = caller.getRoles().stream()
-                .anyMatch(r -> r == Role.SUPER_ADMIN);
-
-        if (!caller.getId().equals(id) && !isSuperAdmin) {
-            throw new SecurityException("You can only update your own profile");
-        }
-
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
+
+        boolean isSuperAdmin = caller.getRoles().stream()
+                .anyMatch(r -> r == Role.SUPER_ADMIN);
+        boolean isTenantAdmin = caller.getRoles().stream()
+                .anyMatch(r -> r == Role.TENANT_ADMIN);
+        boolean isSameTenant = caller.getTenantId() != null && caller.getTenantId().equals(user.getTenantId());
+
+        if (!caller.getId().equals(id) && !isSuperAdmin && !(isTenantAdmin && isSameTenant)) {
+            throw new SecurityException("You are not authorized to update this user");
+        }
 
         if (request.getFirstName() != null && !request.getFirstName().isBlank()) {
             user.setFirstName(request.getFirstName());
@@ -285,10 +289,79 @@ public class AuthService {
             user.setPassword(passwordEncoder.encode(request.getNewPassword()));
         }
 
+        // Roles and Enabled can only be updated by admins
+        if (isSuperAdmin || (isTenantAdmin && isSameTenant)) {
+            if (request.getRoles() != null && !request.getRoles().isEmpty()) {
+                user.setRoles(request.getRoles());
+            }
+            if (request.getEnabled() != null) {
+                user.setEnabled(request.getEnabled());
+            }
+        }
+
         User saved = userRepository.save(user);
         evictTenantUsersCache(saved.getTenantId());
         log.info("User {} profile updated by {}", id, callerEmail);
         publishEvent("user.updated", buildUserEventPayload(saved));
         return saved;
+    }
+
+    /**
+     * Delete a user — called from DELETE /api/auth/users/{id}.
+     * Only a TENANT_ADMIN of the same tenant, or a SUPER_ADMIN may delete a user.
+     */
+    @Transactional
+    public void deleteUser(String id, String callerEmail) {
+        User caller = userRepository.findByEmail(callerEmail)
+                .orElseThrow(() -> new IllegalArgumentException("Caller not found"));
+
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+
+        boolean isSuperAdmin = caller.getRoles().stream()
+                .anyMatch(r -> r == Role.SUPER_ADMIN);
+        boolean isTenantAdmin = caller.getRoles().stream()
+                .anyMatch(r -> r == Role.TENANT_ADMIN);
+        boolean isSameTenant = caller.getTenantId() != null && caller.getTenantId().equals(user.getTenantId());
+
+        if (!isSuperAdmin && !(isTenantAdmin && isSameTenant)) {
+            throw new SecurityException("You are not authorized to delete this user");
+        }
+
+        userRepository.delete(user);
+        evictTenantUsersCache(user.getTenantId());
+        log.info("User {} deleted by {}", id, callerEmail);
+        publishEvent("user.deleted", buildUserEventPayload(user));
+    }
+
+    /**
+     * Register a new user in the admin's tenant — called from POST /api/auth/users.
+     */
+    @Transactional
+    public User registerUserFromAdmin(Register request, String adminTenantId) {
+        if (userRepository.existsByEmail(request.getEmail())) {
+            throw new IllegalArgumentException("Email already registered");
+        }
+
+        Set<Role> roles = (request.getRoles() != null && !request.getRoles().isEmpty())
+                ? request.getRoles()
+                : Set.of(Role.STAFF);
+
+        User user = User.builder()
+                .email(request.getEmail())
+                .password(passwordEncoder.encode(request.getPassword()))
+                .firstName(request.getFirstName())
+                .lastName(request.getLastName())
+                .tenantId(adminTenantId) // Force to admin's tenant
+                .roles(roles)
+                .enabled(true)
+                .accountNonLocked(true)
+                .build();
+
+        User savedUser = userRepository.save(user);
+        log.info("New user registered by admin: {} for tenant: {}", savedUser.getEmail(), savedUser.getTenantId());
+        evictTenantUsersCache(adminTenantId);
+        publishEvent("user.registered", buildUserEventPayload(savedUser));
+        return savedUser;
     }
 }

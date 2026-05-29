@@ -1,6 +1,5 @@
 package com.example.microservice1.Repository;
 
-
 import com.example.microservice1.model.Inventory;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;

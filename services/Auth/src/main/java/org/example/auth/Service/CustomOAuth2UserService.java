@@ -113,6 +113,27 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
     ) {
         log.info("Auto-registering new OAuth2 user: provider={}, email={}", provider, email);
 
+        Set<Role> assignedRoles = Set.of(Role.STAFF);
+        try {
+            var attrs = org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
+            if (attrs instanceof org.springframework.web.context.request.ServletRequestAttributes) {
+                jakarta.servlet.http.HttpServletRequest request = ((org.springframework.web.context.request.ServletRequestAttributes) attrs).getRequest();
+                jakarta.servlet.http.Cookie[] cookies = request.getCookies();
+                if (cookies != null) {
+                    for (jakarta.servlet.http.Cookie cookie : cookies) {
+                        if ("oauth_role".equals(cookie.getName())) {
+                            if ("admin".equalsIgnoreCase(cookie.getValue())) {
+                                assignedRoles = Set.of(Role.TENANT_ADMIN);
+                            }
+                            break;
+                        }
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Failed to retrieve oauth_role cookie: {}", e.getMessage());
+        }
+
         User user = User.builder()
                 .email(email)
                 .password(passwordEncoder.encode(UUID.randomUUID().toString())) // Random password — OAuth2 users can't login via email/password
@@ -122,7 +143,7 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
                 .provider(provider)
                 .oauth2Id(oauth2Id)
                 .profilePictureUrl(profilePicture)
-                .roles(Set.of(Role.STAFF)) // Default role
+                .roles(assignedRoles)
                 .enabled(true)
                 .accountNonLocked(true)
                 .build();

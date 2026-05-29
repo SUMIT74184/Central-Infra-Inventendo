@@ -155,7 +155,7 @@ const LandingPage: React.FC = () => {
             <Link to="/login">
               <Button variant="ghost" size="sm">Sign In</Button>
             </Link>
-            <Link to="/login">
+            <Link to="/signup">
               <Button size="sm">
                 Get Started <ArrowRight className="ml-1 h-4 w-4" />
               </Button>
@@ -185,7 +185,7 @@ const LandingPage: React.FC = () => {
               with real-time analytics, AI-powered agents, and multi-tenant architecture built for growing businesses.
             </p>
             <div className="mt-8 flex flex-col sm:flex-row gap-4">
-              <Link to="/login">
+              <Link to="/signup">
                 <Button size="lg" className="h-12 px-8 text-base bg-info hover:bg-info/90 text-info-foreground">
                   Start Free Trial <ArrowRight className="ml-2 h-5 w-5" />
                 </Button>
@@ -377,7 +377,7 @@ const LandingPage: React.FC = () => {
                       </li>
                     ))}
                   </ul>
-                  <Link to="/login" className="mt-8">
+                  <Link to="/signup" className="mt-8">
                     <Button
                       className="w-full"
                       variant={plan.highlighted ? "default" : "outline"}
@@ -403,7 +403,7 @@ const LandingPage: React.FC = () => {
             Join 2,000+ businesses using InventoryOS to reduce stockouts, automate reordering, and scale warehouse operations effortlessly.
           </p>
           <div className="mt-8 flex justify-center gap-4">
-            <Link to="/login">
+            <Link to="/signup">
               <Button size="lg" className="h-12 px-8 text-base bg-info hover:bg-info/90 text-info-foreground">
                 Start Free Trial <ArrowRight className="ml-2 h-5 w-5" />
               </Button>

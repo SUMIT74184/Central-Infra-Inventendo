@@ -11,6 +11,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/tenants")
@@ -20,10 +21,50 @@ public class TenantController {
 
     private final TenantService tenantService;
 
+    @GetMapping("/analytics")
+    public ResponseEntity<Map<String, Object>> getPlatformAnalytics() {
+        log.info("Request to get platform analytics");
+        return ResponseEntity.ok(tenantService.getPlatformAnalytics());
+    }
+
+    @GetMapping("/dashboard")
+    public ResponseEntity<Map<String, Object>> getPlatformDashboard() {
+        log.info("Request to get platform dashboard metrics");
+        return ResponseEntity.ok(tenantService.getPlatformDashboard());
+    }
+
+    @GetMapping
+    public ResponseEntity<List<TenantDto>> getAllTenants() {
+        log.info("Request to get all tenants");
+        List<TenantDto> tenants = tenantService.getAllTenants();
+        return ResponseEntity.ok(tenants);
+    }
+
+    @PostMapping("/organization/register")
+    public ResponseEntity<Map<String, String>> registerOrganization(@RequestBody Map<String, String> request) {
+        String name = request.get("name");
+        String contactEmail = request.get("contactEmail");
+        if (name == null || name.isEmpty() || contactEmail == null || contactEmail.isEmpty()) {
+            return ResponseEntity.badRequest().build();
+        }
+        Map<String, String> result = tenantService.registerOrganization(name, contactEmail);
+        return ResponseEntity.status(HttpStatus.CREATED).body(result);
+    }
+
+    @GetMapping("/org/{orgCode}")
+    public ResponseEntity<List<TenantDto>> getTenantsByOrgCode(@PathVariable String orgCode) {
+        log.info("Request to get tenants by organization: {}", orgCode);
+        return ResponseEntity.ok(tenantService.getTenantsByOrgCode(orgCode));
+    }
+
     @PostMapping
-    public ResponseEntity<TenantDto>createTenant(@Valid @RequestBody TenantDto tenantDto){
-        log.info("Request to create tenant:{}",tenantDto.getTenantCode());
-        TenantDto createdTenant = tenantService.createTenant(tenantDto);
+    public ResponseEntity<TenantDto>createTenant(
+            @Valid @RequestBody TenantDto tenantDto,
+            @RequestHeader(value = "X-Org-Id", required = false) String orgCode
+    ){
+        log.info("Request to create tenant under orgCode: {}", orgCode);
+        String activeOrgCode = orgCode != null && !orgCode.isEmpty() ? orgCode : tenantDto.getOrgCode();
+        TenantDto createdTenant = tenantService.createTenant(tenantDto, activeOrgCode);
         return new ResponseEntity<>(createdTenant, HttpStatus.CREATED);
     }
 
