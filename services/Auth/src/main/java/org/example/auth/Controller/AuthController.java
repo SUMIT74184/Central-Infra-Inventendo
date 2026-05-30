@@ -182,8 +182,9 @@ public class AuthController {
             @Valid @RequestBody AuthDto.Register request) {
         String token = authHeader.substring(7);
         String adminTenantId = jwtUtil.extractTenantId(token);
+        String adminOrgId = jwtUtil.extractOrgId(token);
 
-        User created = authService.registerUserFromAdmin(request, adminTenantId);
+        User created = authService.registerUserFromAdmin(request, adminTenantId, adminOrgId);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(toUserSummary(created));
     }

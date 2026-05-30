@@ -64,6 +64,7 @@ const App = () => (
               <Route path="/admin/inventory" element={<InventoryPage />} />
               <Route path="/admin/orders" element={<OrdersPage />} />
               <Route path="/admin/warehouses" element={<WarehousesPage />} />
+              <Route path="/admin/movements" element={<MovementsPage />} />
               <Route path="/admin/billing" element={<BillingPage />} />
               <Route path="/admin/settings" element={<SettingsPage />} />
             </Route>
@@ -79,6 +80,7 @@ const App = () => (
               <Route path="/super-admin/inventory" element={<InventoryPage />} />
               <Route path="/super-admin/orders" element={<OrdersPage />} />
               <Route path="/super-admin/warehouses" element={<WarehousesPage />} />
+              <Route path="/super-admin/movements" element={<MovementsPage />} />
               <Route path="/super-admin/alerts" element={<AlertsPage />} />
               <Route path="/super-admin/billing" element={<BillingPage />} />
               <Route path="/super-admin/settings" element={<SettingsPage />} />

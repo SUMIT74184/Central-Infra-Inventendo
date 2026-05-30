@@ -34,6 +34,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import apiClient from "@/api/client";
+import useAuthStore from "@/stores/authStore";
 
 interface User {
   id: string;
@@ -65,6 +66,7 @@ const AdminUsersPage: React.FC = () => {
     email: "",
     password: "",
     role: "STAFF",
+    tenantId: "",
   });
   const [editUserForm, setEditUserForm] = useState({
     firstName: "",
@@ -72,6 +74,33 @@ const AdminUsersPage: React.FC = () => {
     role: "STAFF",
     enabled: true,
   });
+  
+  const [tenants, setTenants] = useState<any[]>([]);
+  const accessToken = useAuthStore((s) => s.accessToken) ?? "";
+
+  const orgCode = React.useMemo(() => {
+    if (!accessToken) return "";
+    try {
+      const base64Url = accessToken.split(".")[1];
+      const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
+      const payload = JSON.parse(window.atob(base64));
+      return payload.orgId || "";
+    } catch {
+      return "";
+    }
+  }, [accessToken]);
+
+  useEffect(() => {
+    if (!orgCode) return;
+    apiClient.get(`/api/v1/tenants/org/${orgCode}`)
+      .then(res => {
+        setTenants(res.data || []);
+        if (res.data && res.data.length > 0) {
+          setNewUserForm(prev => ({ ...prev, tenantId: res.data[0].tenantCode }));
+        }
+      })
+      .catch(err => console.error("Error loading tenants for users list", err));
+  }, [orgCode]);
   
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -113,7 +142,7 @@ const AdminUsersPage: React.FC = () => {
         lastName: newUserForm.lastName,
         email: newUserForm.email,
         password: newUserForm.password,
-        tenantId: "placeholder", // backend overrides this with the admin's tenantId
+        tenantId: newUserForm.tenantId || "placeholder",
         roles: [newUserForm.role],
       });
       
@@ -129,6 +158,7 @@ const AdminUsersPage: React.FC = () => {
         email: "",
         password: "",
         role: "STAFF",
+        tenantId: tenants[0]?.tenantCode || "",
       });
       fetchUsers();
     } catch (err: any) {
@@ -434,6 +464,23 @@ const AdminUsersPage: React.FC = () => {
                 <option value="TENANT_ADMIN">Tenant Admin</option>
               </select>
             </div>
+            {tenants.length > 0 && (
+              <div className="space-y-2">
+                <Label htmlFor="tenantId">Assign to Warehouse/Tenant</Label>
+                <select
+                  id="tenantId"
+                  value={newUserForm.tenantId}
+                  onChange={(e) => setNewUserForm({ ...newUserForm, tenantId: e.target.value })}
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {tenants.map((t) => (
+                    <option key={t.id} value={t.tenantCode}>
+                      {t.tenantName} ({t.tenantCode})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             <DialogFooter className="pt-4">
               <Button type="button" variant="outline" onClick={() => setShowAddModal(false)} disabled={isSubmitting}>
                 Cancel

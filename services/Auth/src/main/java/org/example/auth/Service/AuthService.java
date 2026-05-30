@@ -338,9 +338,26 @@ public class AuthService {
      * Register a new user in the admin's tenant — called from POST /api/auth/users.
      */
     @Transactional
-    public User registerUserFromAdmin(Register request, String adminTenantId) {
+    public User registerUserFromAdmin(Register request, String adminTenantId, String adminOrgId) {
         if (userRepository.existsByEmail(request.getEmail())) {
             throw new IllegalArgumentException("Email already registered");
+        }
+
+        // Under hierarchical tenancy, we allow specifying the tenantId as long as it starts with orgId + "-"
+        String targetTenantId = adminTenantId;
+        if (request.getTenantId() != null && !request.getTenantId().trim().isEmpty() && !"placeholder".equalsIgnoreCase(request.getTenantId())) {
+            String requestedTenant = request.getTenantId().trim();
+            // Validate prefix
+            if (adminOrgId != null && !adminOrgId.trim().isEmpty()) {
+                if (requestedTenant.startsWith(adminOrgId + "-") || requestedTenant.equals(adminTenantId)) {
+                    targetTenantId = requestedTenant;
+                } else {
+                    throw new SecurityException("Tenant boundary violation: you do not have permission to assign users to tenant " + requestedTenant);
+                }
+            } else {
+                // Fallback for legacy admin: they can only assign to their own tenant
+                targetTenantId = adminTenantId;
+            }
         }
 
         Set<Role> roles = (request.getRoles() != null && !request.getRoles().isEmpty())
@@ -352,7 +369,8 @@ public class AuthService {
                 .password(passwordEncoder.encode(request.getPassword()))
                 .firstName(request.getFirstName())
                 .lastName(request.getLastName())
-                .tenantId(adminTenantId) // Force to admin's tenant
+                .tenantId(targetTenantId)
+                .orgId(adminOrgId)
                 .roles(roles)
                 .enabled(true)
                 .accountNonLocked(true)
@@ -360,7 +378,7 @@ public class AuthService {
 
         User savedUser = userRepository.save(user);
         log.info("New user registered by admin: {} for tenant: {}", savedUser.getEmail(), savedUser.getTenantId());
-        evictTenantUsersCache(adminTenantId);
+        evictTenantUsersCache(targetTenantId);
         publishEvent("user.registered", buildUserEventPayload(savedUser));
         return savedUser;
     }

@@ -78,6 +78,7 @@ const AdminTenantsPage: React.FC = () => {
     tenantName: "",
     description: "",
     contactEmail: "",
+    contactPassword: "",
     contactPhone: "",
     address: "",
     subscriptionTier: "BASIC",
@@ -144,17 +145,57 @@ const AdminTenantsPage: React.FC = () => {
 
     setIsSubmitting(true);
     try {
-      await apiClient.post("/api/v1/tenants", newTenantForm);
-      toast({
-        title: "Tenant created",
-        description: `Successfully registered organization: ${newTenantForm.tenantName}.`,
+      const res = await apiClient.post("/api/v1/tenants", {
+        tenantCode: newTenantForm.tenantCode,
+        tenantName: newTenantForm.tenantName,
+        description: newTenantForm.description,
+        contactEmail: newTenantForm.contactEmail,
+        contactPhone: newTenantForm.contactPhone,
+        address: newTenantForm.address,
+        subscriptionTier: newTenantForm.subscriptionTier,
+        maxUsers: newTenantForm.maxUsers,
+        maxStorageGb: newTenantForm.maxStorageGb,
+        apiRateLimit: newTenantForm.apiRateLimit,
+        isTrial: newTenantForm.isTrial
       });
+      const createdTenant = res.data;
+
+      // Automatically register the default user for the new tenant partition if password was provided
+      if (newTenantForm.contactPassword) {
+        try {
+          await apiClient.post("/api/auth/users", {
+            firstName: "Tenant",
+            lastName: "Admin",
+            email: newTenantForm.contactEmail,
+            password: newTenantForm.contactPassword,
+            tenantId: createdTenant.tenantCode,
+            roles: ["STAFF"],
+          });
+          toast({
+            title: "Tenant & User provisioned",
+            description: `Successfully registered tenant ${createdTenant.tenantName} and default user account ${newTenantForm.contactEmail}.`,
+          });
+        } catch (authErr: any) {
+          toast({
+            variant: "destructive",
+            title: "Tenant created, but user registration failed",
+            description: authErr.response?.data?.message || authErr.message || "Failed to create default user account.",
+          });
+        }
+      } else {
+        toast({
+          title: "Tenant created",
+          description: `Successfully registered organization: ${newTenantForm.tenantName}.`,
+        });
+      }
+      
       setShowAddModal(false);
       setNewTenantForm({
         tenantCode: "",
         tenantName: "",
         description: "",
         contactEmail: "",
+        contactPassword: "",
         contactPhone: "",
         address: "",
         subscriptionTier: "BASIC",
@@ -519,6 +560,20 @@ const AdminTenantsPage: React.FC = () => {
                 />
               </div>
               <div className="space-y-2">
+                <Label htmlFor="contactPassword">Allocate Password</Label>
+                <Input 
+                  id="contactPassword" 
+                  type="password" 
+                  placeholder="••••••••" 
+                  value={newTenantForm.contactPassword}
+                  onChange={(e) => setNewTenantForm({ ...newTenantForm, contactPassword: e.target.value })}
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
                 <Label htmlFor="contactPhone">Contact Phone</Label>
                 <Input 
                   id="contactPhone" 
@@ -526,6 +581,20 @@ const AdminTenantsPage: React.FC = () => {
                   value={newTenantForm.contactPhone}
                   onChange={(e) => setNewTenantForm({ ...newTenantForm, contactPhone: e.target.value })}
                 />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="subscriptionTier">Subscription Tier</Label>
+                <select
+                  id="subscriptionTier"
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                  value={newTenantForm.subscriptionTier}
+                  onChange={(e) => setNewTenantForm({ ...newTenantForm, subscriptionTier: e.target.value })}
+                >
+                  <option value="BASIC">BASIC (Free Tier)</option>
+                  <option value="STANDARD">STANDARD</option>
+                  <option value="PREMIUM">PREMIUM (Direct Allocation)</option>
+                  <option value="ENTERPRISE">ENTERPRISE</option>
+                </select>
               </div>
             </div>
 

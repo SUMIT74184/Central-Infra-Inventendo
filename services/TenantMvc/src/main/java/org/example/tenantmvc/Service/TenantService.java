@@ -96,7 +96,11 @@ public class TenantService {
     @Transactional
     @CacheEvict(value = "tenants", allEntries = true)
     public TenantDto createTenant(TenantDto tenantDto, String orgCode) {
-        log.info("Creating tenant with name: {} for org: {}", tenantDto.getTenantName(), orgCode);
+        String activeOrgCode = orgCode;
+        if (activeOrgCode == null || activeOrgCode.trim().isEmpty() || "null".equalsIgnoreCase(activeOrgCode)) {
+            activeOrgCode = "system";
+        }
+        log.info("Creating tenant with name: {} for org: {}", tenantDto.getTenantName(), activeOrgCode);
 
         // Clean and slugify the tenant name
         String tenantSlug = tenantDto.getTenantName().toLowerCase().replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", "");
@@ -105,7 +109,7 @@ public class TenantService {
         }
 
         // Concatenate: orgCode + "-" + tenantSlug
-        String baseCode = orgCode + "-" + tenantSlug;
+        String baseCode = activeOrgCode + "-" + tenantSlug;
         String tenantCode = baseCode;
         int suffix = 1;
         while (tenantRepository.existsByTenantCode(tenantCode)) {
@@ -114,7 +118,7 @@ public class TenantService {
         }
 
         tenantDto.setTenantCode(tenantCode);
-        tenantDto.setOrgCode(orgCode);
+        tenantDto.setOrgCode(activeOrgCode);
 
         if(tenantRepository.existsByTenantCode(tenantDto.getTenantCode())){
             throw new DuplicateTenantException("Tenant with code " + tenantDto.getTenantCode() + " already exists");
