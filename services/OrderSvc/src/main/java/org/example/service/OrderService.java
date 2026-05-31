@@ -192,7 +192,8 @@ public class OrderService {
                 status,
                 updatedOrder.getTenantId(),
                 updatedOrder.getWarehouseId(),
-                itemEvents);
+                itemEvents,
+                updatedOrder.getShippingAddress());
 
         return mapToResponse(updatedOrder);
     }

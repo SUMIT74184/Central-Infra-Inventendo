@@ -7,6 +7,7 @@ import org.app.movementmcs.Dto.MovementResponse;
 import org.app.movementmcs.Dto.StockUpdateEvent;
 import org.app.movementmcs.Entity.StockMovement;
 import org.app.movementmcs.Repository.StockMovementRepository;
+import org.app.movementmcs.Repository.MovementTrackingRepository;
 import org.app.movementmcs.context.TenantContext;
 import org.springframework.stereotype.Service;
 
@@ -23,14 +24,17 @@ public class MovementService {
     private final StockMovementRepository movementRepository;
     private final KafkaEventProducer kafkaEventProducer;
     private final CacheService cacheService;
+    private final MovementTrackingRepository trackingRepository;
 
     public MovementService(
             StockMovementRepository movementRepository,
             KafkaEventProducer kafkaEventProducer,
-            CacheService cacheService) {
+            CacheService cacheService,
+            MovementTrackingRepository trackingRepository) {
         this.movementRepository = movementRepository;
         this.kafkaEventProducer = kafkaEventProducer;
         this.cacheService = cacheService;
+        this.trackingRepository = trackingRepository;
     }
 
     @Transactional
@@ -83,6 +87,25 @@ public class MovementService {
 
             log.info("Movement created successfully: tenantId={}, movementId={}, type={}, productId={}",
                     tenantId, savedMovement.getId(), request.getMovementType(), request.getProductId());
+
+            // Automatically publish initial tracking point (Departed Warehouse)
+            try {
+                String fromLoc = request.getFromLocation();
+                if (fromLoc != null && !fromLoc.trim().isEmpty()) {
+                    double[] coords = getCoordinates(fromLoc);
+                    org.app.movementmcs.Dto.MovementTrackingEvent trackingEvent = org.app.movementmcs.Dto.MovementTrackingEvent.builder()
+                            .movementId(savedMovement.getId())
+                            .latitude(coords[0])
+                            .longitude(coords[1])
+                            .status("DEPARTED_WAREHOUSE")
+                            .timestamp(LocalDateTime.now())
+                            .build();
+                    kafkaEventProducer.publishMovementTrackingEvent(trackingEvent);
+                    log.info("Automatically published initial DEPARTED_WAREHOUSE tracking event for movement {}", savedMovement.getId());
+                }
+            } catch (Exception e) {
+                log.error("Failed to publish initial tracking event for movement {}", savedMovement.getId(), e);
+            }
 
             return response;
 
@@ -184,4 +207,38 @@ public class MovementService {
                 .build();
     }
 
+    @Transactional
+    public void deleteMovement(Long id) {
+        String tenantId = TenantContext.getTenantId();
+        StockMovement movement = movementRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Movement not found with id: " + id));
+        if (!movement.getTenantId().equals(tenantId)) {
+            throw new RuntimeException("Unauthorized deletion of movement");
+        }
+
+        // Delete tracking points
+        trackingRepository.deleteByMovementId(id);
+
+        // Delete movement
+        movementRepository.delete(movement);
+
+        // Invalidate cache
+        cacheService.invalidateMovementCache(tenantId, id);
+        cacheService.invalidateProductMovementsCache(tenantId, movement.getProductId());
+
+        log.info("Deleted movement: tenantId={}, movementId={}", tenantId, id);
+    }
+
+    private double[] getCoordinates(String locationName) {
+        String normalized = locationName == null ? "" : locationName.toLowerCase().trim();
+        if (normalized.contains("mumbai")) return new double[]{19.0760, 72.8777};
+        if (normalized.contains("bangalore") || normalized.contains("banglore")) return new double[]{12.9716, 77.5946};
+        if (normalized.contains("delhi")) return new double[]{28.6139, 77.2090};
+        if (normalized.contains("pune")) return new double[]{18.5204, 73.8567};
+        if (normalized.contains("chennai")) return new double[]{13.0827, 80.2707};
+        if (normalized.contains("hyderabad")) return new double[]{17.3850, 78.4867};
+        if (normalized.contains("kolkata")) return new double[]{22.5726, 88.3639};
+        
+        return new double[]{19.0760, 72.8777}; // Default Mumbai
+    }
 }

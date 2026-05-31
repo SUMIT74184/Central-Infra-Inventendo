@@ -58,7 +58,7 @@ public class OrderEventProducer {
         }
     }
 
-    public void publishOrderStatusChangedEvent(Long orderId, String orderNumber, String status, String tenantId, String warehouseId, List<OrderItemEvent> items) {
+    public void publishOrderStatusChangedEvent(Long orderId, String orderNumber, String status, String tenantId, String warehouseId, List<OrderItemEvent> items, String shippingAddress) {
         try {
             OrderEvent event = OrderEvent.builder()
                     .orderId(orderId)
@@ -68,6 +68,7 @@ public class OrderEventProducer {
                     .tenantId(tenantId)
                     .warehouseId(warehouseId)
                     .items(items)
+                    .shippingAddress(shippingAddress)
                     .build();
 
             kafkaTemplate.send(ORDER_CREATED_TOPIC, orderNumber, event);
@@ -94,6 +95,7 @@ public class OrderEventProducer {
         private String reason;
         private String description;
         private List<OrderItemEvent> items;
+        private String shippingAddress;
     }
 
     @Data

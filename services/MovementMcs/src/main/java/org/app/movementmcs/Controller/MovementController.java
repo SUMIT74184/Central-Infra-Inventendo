@@ -4,7 +4,11 @@ import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.app.movementmcs.Dto.MovementRequest;
 import org.app.movementmcs.Dto.MovementResponse;
+import org.app.movementmcs.Dto.MovementTrackingEvent;
+import org.app.movementmcs.Entity.MovementTracking;
+import org.app.movementmcs.Repository.MovementTrackingRepository;
 import org.app.movementmcs.Service.MovementService;
+import org.app.movementmcs.Service.KafkaEventProducer;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -12,6 +16,8 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
 
 @RestController
 @RequestMapping("/api/v1/movements")
@@ -20,6 +26,8 @@ import java.util.List;
 public class MovementController {
 
     private final MovementService movementService;
+    private final KafkaEventProducer kafkaEventProducer;
+    private final MovementTrackingRepository trackingRepository;
 
 
     @PostMapping
@@ -65,4 +73,37 @@ public class MovementController {
                 return ResponseEntity.ok(movements);
     }
 
+    @PostMapping("/{movementId}/tracking")
+    public ResponseEntity<Map<String, String>> updateLocation(
+            @PathVariable Long movementId,
+            @RequestBody MovementTrackingEvent request) {
+        log.info("Received tracking update request for movement {}: lat={}, lon={}, status={}",
+                movementId, request.getLatitude(), request.getLongitude(), request.getStatus());
+        
+        request.setMovementId(movementId);
+        if (request.getTimestamp() == null) {
+            request.setTimestamp(LocalDateTime.now());
+        }
+
+        kafkaEventProducer.publishMovementTrackingEvent(request);
+        
+        Map<String, String> response = new HashMap<>();
+        response.put("status", "success");
+        response.put("message", "Location update published to Kafka");
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/{movementId}/tracking")
+    public ResponseEntity<List<MovementTracking>> getTrackingHistory(@PathVariable Long movementId) {
+        log.info("Fetching tracking history for movement {}", movementId);
+        List<MovementTracking> history = trackingRepository.findByMovementIdOrderByTimestampAsc(movementId);
+        return ResponseEntity.ok(history);
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteMovement(@PathVariable Long id) {
+        log.info("Request to delete movement id={}", id);
+        movementService.deleteMovement(id);
+        return ResponseEntity.noContent().build();
+    }
 }

@@ -167,6 +167,9 @@ services:
       context: ./services/Auth
       dockerfile: Dockerfile
     container_name: auth-service
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
     develop:
       watch:
         - action: rebuild
@@ -211,6 +214,9 @@ services:
       context: ./services/Microservice1
       dockerfile: Dockerfile
     container_name: inventory-service
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
     develop:
       watch:
         - action: rebuild
@@ -243,6 +249,9 @@ services:
       context: ./services/MovementMcs
       dockerfile: Dockerfile
     container_name: movement-service
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
     develop:
       watch:
         - action: rebuild
@@ -280,6 +289,9 @@ services:
       context: ./services/OrderSvc
       dockerfile: Dockerfile
     container_name: order-service
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
     develop:
       watch:
         - action: rebuild
@@ -316,6 +328,9 @@ services:
       context: ./services/TenantMvc
       dockerfile: Dockerfile
     container_name: tenant-service
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
     develop:
       watch:
         - action: rebuild
@@ -348,6 +363,9 @@ services:
       context: ./services/WareHousemcs
       dockerfile: Dockerfile
     container_name: warehouse-service
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
     develop:
       watch:
         - action: rebuild
@@ -381,6 +399,9 @@ services:
       context: ./services/Billing-Payment
       dockerfile: Dockerfile
     container_name: billing-service
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
     develop:
       watch:
         - action: rebuild
@@ -416,6 +437,9 @@ services:
       context: ./services/AlertSvc
       dockerfile: Dockerfile
     container_name: alert-service
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
     develop:
       watch:
         - action: rebuild
@@ -453,6 +477,9 @@ services:
       context: ./api-gateway
       dockerfile: Dockerfile
     container_name: api-gateway
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
     develop:
       watch:
         - action: rebuild

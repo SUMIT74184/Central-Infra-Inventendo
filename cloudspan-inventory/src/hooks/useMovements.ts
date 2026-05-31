@@ -68,6 +68,17 @@ export const useCreateMovement = () => {
   });
 };
 
+export const useDeleteMovement = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => apiClient.delete(`/api/v1/movements/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['movements'] });
+      queryClient.invalidateQueries({ queryKey: ['inventory'] });
+    },
+  });
+};
+
 /**
  * Helper: enriches a list of movements with sku + productName
  * by joining against the inventory cache passed in from useInventory().
