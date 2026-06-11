@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ModeToggle } from "@/components/ModeToggle";
 import {
   Package,
   ShoppingCart,
@@ -63,16 +64,16 @@ const stats = [
 ];
 
 const currencyRates: Record<string, { symbol: string; rate: number; label: string }> = {
-  USD: { symbol: "$", rate: 1, label: "🇺🇸 USD" },
-  EUR: { symbol: "€", rate: 0.92, label: "🇪🇺 EUR" },
-  GBP: { symbol: "£", rate: 0.79, label: "🇬🇧 GBP" },
-  INR: { symbol: "₹", rate: 83.5, label: "🇮🇳 INR" },
-  JPY: { symbol: "¥", rate: 149.5, label: "🇯🇵 JPY" },
-  AUD: { symbol: "A$", rate: 1.53, label: "🇦🇺 AUD" },
-  CAD: { symbol: "C$", rate: 1.36, label: "🇨🇦 CAD" },
-  SGD: { symbol: "S$", rate: 1.34, label: "🇸🇬 SGD" },
-  AED: { symbol: "د.إ", rate: 3.67, label: "🇦🇪 AED" },
-  BRL: { symbol: "R$", rate: 4.97, label: "🇧🇷 BRL" },
+  USD: { symbol: "$", rate: 1, label: "USD ($)" },
+  EUR: { symbol: "€", rate: 0.92, label: "EUR (€)" },
+  GBP: { symbol: "£", rate: 0.79, label: "GBP (£)" },
+  INR: { symbol: "₹", rate: 83.5, label: "INR (₹)" },
+  JPY: { symbol: "¥", rate: 149.5, label: "JPY (¥)" },
+  AUD: { symbol: "A$", rate: 1.53, label: "AUD (A$)" },
+  CAD: { symbol: "C$", rate: 1.36, label: "CAD (C$)" },
+  SGD: { symbol: "S$", rate: 1.34, label: "SGD (S$)" },
+  AED: { symbol: "د.إ", rate: 3.67, label: "AED (د.إ)" },
+  BRL: { symbol: "R$", rate: 4.97, label: "BRL (R$)" },
 };
 
 const basePlans = [
@@ -137,26 +138,27 @@ const LandingPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-background">
       {/* Navigation */}
-      <nav className="sticky top-0 z-50 border-b bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80">
+      <nav className="sticky top-0 z-50 border-b border-border/50 bg-background/60 backdrop-blur-xl supports-[backdrop-filter]:bg-background/60">
         <div className="container mx-auto flex h-16 items-center justify-between px-4 lg:px-8">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary shadow-lg shadow-primary/20">
               <Package className="h-5 w-5 text-primary-foreground" />
             </div>
-            <span className="text-lg font-bold text-foreground">InventoryOS</span>
+            <span className="text-lg font-bold text-foreground tracking-tight">InventoryOS</span>
           </div>
           <div className="hidden md:flex items-center gap-8">
-            <a href="#features" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Features</a>
-            <a href="#use-cases" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Use Cases</a>
-            <a href="#pricing" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Pricing</a>
-            <a href="#security" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Security</a>
+            <a href="#features" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">Features</a>
+            <a href="#pricing" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">Pricing</a>
+            <Link to="/about" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">About Us</Link>
+            <Link to="/contact" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">Contact Us</Link>
           </div>
           <div className="flex items-center gap-3">
+            <ModeToggle />
             <Link to="/login">
-              <Button variant="ghost" size="sm">Sign In</Button>
+              <Button variant="ghost" size="sm" className="hidden sm:inline-flex">Sign In</Button>
             </Link>
             <Link to="/signup">
-              <Button size="sm">
+              <Button size="sm" className="rounded-full px-5 shadow-lg shadow-primary/20 hover:shadow-primary/40 transition-shadow">
                 Get Started <ArrowRight className="ml-1 h-4 w-4" />
               </Button>
             </Link>
@@ -165,47 +167,60 @@ const LandingPage: React.FC = () => {
       </nav>
 
       {/* Hero */}
-      <section className="relative overflow-hidden bg-gradient-hero py-20 lg:py-32">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_hsl(212_100%_50%_/_0.15),_transparent_60%)]" />
+      <section className="relative overflow-hidden py-20 lg:py-28">
+        <div className="absolute top-0 right-0 w-[60%] h-full bg-[radial-gradient(ellipse_at_top_right,_hsl(212_100%_50%_/_0.08),_transparent_70%)]" />
         <div className="container mx-auto px-4 lg:px-8 relative">
-          <div className="max-w-3xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-4 py-1.5 text-sm text-primary-foreground/90 mb-6">
-              <Zap className="h-3.5 w-3.5" />
-              Trusted by 2,000+ businesses worldwide
-            </div>
-            <h1 className="text-4xl lg:text-6xl font-bold text-primary-foreground leading-tight tracking-tight">
-              Inventory Management
-              <br />
-              Software That
-              <br />
-              <span className="text-info">Scales With You</span>
-            </h1>
-            <p className="mt-6 text-lg text-primary-foreground/70 max-w-xl leading-relaxed">
-              Automate stock tracking, streamline order fulfillment, and manage warehouses across locations — 
-              with real-time analytics, AI-powered agents, and multi-tenant architecture built for growing businesses.
-            </p>
-            <div className="mt-8 flex flex-col sm:flex-row gap-4">
-              <Link to="/signup">
-                <Button size="lg" className="h-12 px-8 text-base bg-info hover:bg-info/90 text-info-foreground">
-                  Start Free Trial <ArrowRight className="ml-2 h-5 w-5" />
-                </Button>
-              </Link>
-              <a href="#features">
-                <Button size="lg" variant="outline" className="h-12 px-8 text-base border-info/40 text-primary-foreground bg-info/10 hover:bg-info/20 hover:text-primary-foreground">
-                  Explore Features
-                </Button>
-              </a>
-            </div>
-          </div>
-
-          {/* Stats bar */}
-          <div className="mt-16 grid grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-12">
-            {stats.map((s) => (
-              <div key={s.label}>
-                <div className="text-3xl lg:text-4xl font-bold text-primary-foreground">{s.value}</div>
-                <div className="text-sm text-primary-foreground/50 mt-1">{s.label}</div>
+          <div className="grid grid-cols-1 lg:grid-cols-5 gap-12 lg:gap-16 items-center">
+            {/* Left — Copy */}
+            <div className="lg:col-span-3">
+              <p className="text-sm font-semibold text-primary tracking-wide uppercase mb-5">
+                Built for ops teams that ship fast
+              </p>
+              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-foreground leading-[1.1] tracking-tight">
+                Stop wrestling with<br className="hidden sm:block" />
+                spreadsheets.{" "}
+                <span className="text-primary">Start scaling.</span>
+              </h1>
+              <p className="mt-6 text-lg text-muted-foreground max-w-xl leading-relaxed">
+                InventoryOS replaces the patchwork of tools you're using today — 
+                one platform for stock tracking, order fulfillment, warehouse ops, 
+                and real-time analytics across every location.
+              </p>
+              <div className="mt-8 flex flex-col sm:flex-row gap-3">
+                <Link to="/signup">
+                  <Button size="lg" className="h-12 px-7 text-sm font-semibold shadow-md hover:shadow-lg transition-all">
+                    Start Free Trial <ArrowRight className="ml-2 h-4 w-4" />
+                  </Button>
+                </Link>
+                <a href="#features">
+                  <Button size="lg" variant="outline" className="h-12 px-7 text-sm font-semibold">
+                    See How It Works
+                  </Button>
+                </a>
               </div>
-            ))}
+              <p className="mt-4 text-xs text-muted-foreground">
+                No credit card required · Free 14-day trial · Cancel anytime
+              </p>
+            </div>
+
+            {/* Right — Live metrics card */}
+            <div className="lg:col-span-2">
+              <div className="rounded-2xl border bg-card p-6 shadow-lg space-y-5">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-semibold text-foreground">Live Platform Metrics</h3>
+                  <span className="flex items-center gap-1.5 text-xs text-success font-medium">
+                    <span className="h-1.5 w-1.5 rounded-full bg-success animate-pulse" />
+                    Live
+                  </span>
+                </div>
+                {stats.map((s, i) => (
+                  <div key={s.label} className={`flex items-center justify-between py-3 ${i < stats.length - 1 ? "border-b" : ""}`}>
+                    <span className="text-sm text-muted-foreground">{s.label}</span>
+                    <span className="text-lg font-bold text-foreground tabular-nums">{s.value}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -218,7 +233,7 @@ const LandingPage: React.FC = () => {
             <h2 className="mt-2 text-2xl font-bold text-foreground">Six Core Services. One Unified Platform.</h2>
           </div>
           <div className="flex flex-wrap justify-center gap-4">
-            {["Auth Service", "Inventory Service", "Order Service", "Warehouse Service", "Tenant Service", "Billing Service"].map((s) => (
+            {["Agentic Service", "Inventory Service", "Order Service", "Warehouse Service", "Tenant Service", "SAAS Billing Service"].map((s) => (
               <div key={s} className="flex items-center gap-2 rounded-lg border bg-secondary px-4 py-2.5 text-sm font-medium text-foreground">
                 <div className="h-2 w-2 rounded-full bg-success" />
                 {s}
@@ -281,44 +296,59 @@ const LandingPage: React.FC = () => {
       </section>
 
       {/* Security */}
-      <section id="security" className="py-20 lg:py-28">
-        <div className="container mx-auto px-4 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
-            <div>
-              <p className="text-sm font-medium text-primary uppercase tracking-wider">Security & Compliance</p>
-              <h2 className="mt-3 text-3xl lg:text-4xl font-bold text-foreground">Enterprise-grade security built in</h2>
-              <p className="mt-4 text-muted-foreground leading-relaxed">
-                SOC 2 Type II certified, GDPR compliant, and built with zero-trust architecture. 
-                Your data is encrypted at rest and in transit with AES-256 and TLS 1.3.
+      <section id="security" className="py-24 lg:py-32 relative overflow-hidden">
+        <div className="absolute inset-0 bg-secondary/30" />
+        <div className="container mx-auto px-4 lg:px-8 relative">
+          <div className="text-center max-w-2xl mx-auto mb-16">
+            <p className="text-sm font-medium text-primary uppercase tracking-wider">Security & Compliance</p>
+            <h2 className="mt-3 text-3xl lg:text-5xl font-bold text-foreground tracking-tight">Enterprise-grade security</h2>
+            <p className="mt-4 text-lg text-muted-foreground">
+              Your data is encrypted, isolated, and protected by zero-trust architecture.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-6xl mx-auto">
+            {/* Bento 1: Encryption */}
+            <div className="md:col-span-2 rounded-3xl border bg-card/50 backdrop-blur-sm p-8 shadow-sm hover:shadow-lg transition-all group overflow-hidden relative">
+              <div className="absolute inset-0 bg-gradient-to-br from-primary/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+              <Lock className="h-10 w-10 text-primary mb-6" />
+              <h3 className="text-2xl font-bold text-foreground mb-3">Military-Grade Encryption</h3>
+              <p className="text-muted-foreground leading-relaxed max-w-xl">
+                All data is encrypted at rest using AES-256 and in transit via TLS 1.3. Your inventory data is siloed with row-level security ensuring cross-tenant isolation.
               </p>
-              <div className="mt-8 space-y-4">
-                {[
-                  "Multi-tenant data isolation with row-level security",
-                  "Third-party auth (Google, Facebook) via OAuth 2.0",
-                  "Role-based access control with granular permissions",
-                  "Full audit logging and compliance reporting",
-                  "99.99% uptime SLA with multi-region failover",
-                ].map((item) => (
-                  <div key={item} className="flex items-start gap-3">
-                    <CheckCircle2 className="h-5 w-5 text-success shrink-0 mt-0.5" />
-                    <span className="text-sm text-foreground">{item}</span>
-                  </div>
-                ))}
+            </div>
+
+            {/* Bento 2: SOC2 */}
+            <div className="md:col-span-1 rounded-3xl border bg-card/50 backdrop-blur-sm p-8 shadow-sm hover:shadow-lg transition-all group overflow-hidden relative flex flex-col justify-between">
+              <div className="absolute inset-0 bg-gradient-to-bl from-info/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+              <Shield className="h-10 w-10 text-info mb-6" />
+              <div>
+                <h3 className="text-2xl font-bold text-foreground mb-3">SOC 2 Type II</h3>
+                <p className="text-muted-foreground">Independently audited and certified for security, availability, and confidentiality.</p>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-4">
-              {[
-                { icon: Shield, label: "SOC 2 Type II", sub: "Certified" },
-                { icon: Lock, label: "AES-256", sub: "Encryption" },
-                { icon: Globe, label: "GDPR", sub: "Compliant" },
-                { icon: Server, label: "Multi-Region", sub: "Failover" },
-              ].map((b) => (
-                <div key={b.label} className="flex flex-col items-center justify-center rounded-xl border bg-card p-6 text-center hover:shadow-md transition-shadow">
-                  <b.icon className="h-8 w-8 text-primary mb-3" />
-                  <div className="text-sm font-semibold text-foreground">{b.label}</div>
-                  <div className="text-xs text-muted-foreground">{b.sub}</div>
-                </div>
-              ))}
+
+            {/* Bento 3: Multi-Region */}
+            <div className="md:col-span-1 rounded-3xl border bg-card/50 backdrop-blur-sm p-8 shadow-sm hover:shadow-lg transition-all group overflow-hidden relative flex flex-col justify-between">
+              <div className="absolute inset-0 bg-gradient-to-tr from-success/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+              <Server className="h-10 w-10 text-success mb-6" />
+              <div>
+                <h3 className="text-2xl font-bold text-foreground mb-3">99.99% Uptime</h3>
+                <p className="text-muted-foreground">Multi-region active-active failover ensures your supply chain never stops.</p>
+              </div>
+            </div>
+
+            {/* Bento 4: Compliance */}
+            <div className="md:col-span-2 rounded-3xl border bg-card/50 backdrop-blur-sm p-8 shadow-sm hover:shadow-lg transition-all group overflow-hidden relative">
+              <div className="absolute inset-0 bg-gradient-to-tl from-warning/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+              <div className="flex gap-4 mb-6">
+                <Globe className="h-10 w-10 text-warning" />
+                <CheckCircle2 className="h-10 w-10 text-success" />
+              </div>
+              <h3 className="text-2xl font-bold text-foreground mb-3">Global Compliance</h3>
+              <p className="text-muted-foreground leading-relaxed max-w-xl">
+                Fully compliant with GDPR, CCPA, and HIPAA. Comprehensive audit logs track every API request, dashboard login, and stock movement.
+              </p>
             </div>
           </div>
         </div>
@@ -352,11 +382,10 @@ const LandingPage: React.FC = () => {
               return (
                 <div
                   key={plan.name}
-                  className={`rounded-xl border p-8 flex flex-col ${
-                    plan.highlighted
-                      ? "bg-card border-primary shadow-lg ring-1 ring-primary/20 relative"
-                      : "bg-card"
-                  }`}
+                  className={`rounded-xl border p-8 flex flex-col ${plan.highlighted
+                    ? "bg-card border-primary shadow-lg ring-1 ring-primary/20 relative"
+                    : "bg-card"
+                    }`}
                 >
                   {plan.highlighted && (
                     <div className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-primary px-4 py-1 text-xs font-semibold text-primary-foreground">
@@ -428,7 +457,7 @@ const LandingPage: React.FC = () => {
             {[
               { title: "Product", links: ["Features", "Pricing", "Integrations", "API Docs"] },
               { title: "Company", links: ["About", "Blog", "Careers", "Contact"] },
-              { title: "Legal", links: ["Privacy", "Terms", "Security", "Compliance"] },
+              { title: "Legal", links: ["Privacy", "Terms", "Compliance"] },
             ].map((col) => (
               <div key={col.title}>
                 <h4 className="text-sm font-semibold text-foreground mb-3">{col.title}</h4>

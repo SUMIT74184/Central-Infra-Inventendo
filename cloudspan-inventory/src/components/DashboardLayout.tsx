@@ -32,6 +32,7 @@ import { Input } from "@/components/ui/input";
 import GlobalSearch from "@/components/GlobalSearch";
 import apiClient from "@/api/client";
 import { toast } from "sonner";
+import { ModeToggle } from "@/components/ModeToggle";
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
@@ -326,6 +327,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
               </DropdownMenuContent>
             </DropdownMenu>
             
+            <ModeToggle />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-sm font-medium text-primary-foreground focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2">
