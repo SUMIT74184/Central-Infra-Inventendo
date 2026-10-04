@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -26,6 +26,9 @@ import AdminDashboard from "./pages/admin/AdminDashboard";
 import AdminTenantsPage from "./pages/admin/AdminTenantsPage";
 import AdminUsersPage from "./pages/admin/AdminUsersPage";
 import AdminAnalyticsPage from "./pages/admin/AdminAnalyticsPage";
+import PlatformAnalyticsPage from "./pages/super-admin/PlatformAnalyticsPage";
+import PlatformRevenuePage from "./pages/super-admin/PlatformRevenuePage";
+import PlatformSettingsPage from "./pages/super-admin/PlatformSettingsPage";
 import AdminAgentsPage from "./pages/admin/AdminAgentsPage";
 import SuperAdminDashboard from "./pages/super-admin/SuperAdminDashboard";
 
@@ -78,7 +81,7 @@ const App = () => (
             {/* Super Admin routes */}
             <Route element={<ProtectedRoute allowedRoles={["super_admin"]} />}>
               <Route path="/super-admin" element={<SuperAdminDashboard />} />
-              <Route path="/super-admin/analytics" element={<AdminAnalyticsPage />} />
+              <Route path="/super-admin/analytics" element={<PlatformAnalyticsPage />} />
               <Route path="/super-admin/tenants" element={<AdminTenantsPage />} />
               <Route path="/super-admin/admins" element={<AdminUsersPage />} />
               <Route path="/super-admin/users" element={<AdminUsersPage />} />
@@ -88,8 +91,9 @@ const App = () => (
               <Route path="/super-admin/warehouses" element={<WarehousesPage />} />
               <Route path="/super-admin/movements" element={<MovementsPage />} />
               <Route path="/super-admin/alerts" element={<AlertsPage />} />
-              <Route path="/super-admin/billing" element={<BillingPage />} />
-              <Route path="/super-admin/settings" element={<SettingsPage />} />
+              <Route path="/super-admin/revenue" element={<PlatformRevenuePage />} />
+              <Route path="/super-admin/billing" element={<Navigate to="/super-admin/revenue" replace />} />
+              <Route path="/super-admin/settings" element={<PlatformSettingsPage />} />
             </Route>
 
             <Route path="*" element={<NotFound />} />

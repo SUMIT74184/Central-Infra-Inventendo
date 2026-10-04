@@ -29,6 +29,7 @@ public class WarehouseServiceImpl implements WarehouseService {
     private final org.example.warehousemcs.repository.ZoneRepository zoneRepository;
     private final KafkaTemplate<String, Object> kafkaTemplate;
     private final RedisTemplate<String, Object> redisTemplate;
+    private final TenantPlanClient tenantPlanClient;
     // private final ObjectMapper objectMapper;
 
     private static final String WAREHOUSE_EVENTS_TOPIC = "warehouse-events";
@@ -46,6 +47,9 @@ public class WarehouseServiceImpl implements WarehouseService {
             throw new RuntimeException("Warehouse with code " + req.getWarehouseCode() + "already exists");
 
         }
+
+        tenantPlanClient.enforce(tenantId, "maxWarehouses",
+                warehouseRepository.countByTenantId(tenantId), "warehouses");
 
         Warehouse warehouse = mapToEntity(req);
         warehouse.setTenantId(tenantId);

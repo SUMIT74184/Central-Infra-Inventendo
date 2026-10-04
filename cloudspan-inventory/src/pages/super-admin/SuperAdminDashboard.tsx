@@ -1,90 +1,23 @@
 import React from "react";
+import { Link } from "react-router-dom";
 import {
-  Crown,
-  Building2,
-  Users,
-  Package,
-  ShoppingCart,
-  Server,
-  Activity,
-  TrendingUp,
-  AlertTriangle,
-  Globe,
-  Cpu,
-  HardDrive,
-  Wifi,
-  Database,
-  ArrowUpRight,
-  ArrowDownRight,
-  Shield,
-  Bot,
-  Zap,
-  Lock,
+  Crown, Building2, Users, Package, ShoppingCart, Server, Activity, TrendingUp, AlertTriangle,
+  Cpu, HardDrive, Database, DollarSign, RefreshCw, Shield, ScrollText, ArrowRight, Wrench,
 } from "lucide-react";
+import { ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
+import { format, formatDistanceToNow } from "date-fns";
+import { Button } from "@/components/ui/button";
+import {
+  useAuditLog, useInventoryStats, useOrderStats, usePlatformAnalytics, usePublicSettings, useSubscriptions,
+  useSystemHealth, useUserStats, useWarehouseStats, formatBytes, formatDuration,
+} from "@/hooks/usePlatform";
+import { CHART, ChartCard, EmptyChart, Kpi, KpiCard, direction, money, pctChange } from "@/components/analytics/AnalyticsParts";
 
-const platformKPIs = [
-  { label: "Total Tenants", value: "1,247", change: "+23", trend: "up", period: "this month", icon: Building2 },
-  { label: "Active Users", value: "98,432", change: "+2.8k", trend: "up", period: "this week", icon: Users },
-  { label: "Total SKUs", value: "12.4M", change: "+340k", trend: "up", period: "this month", icon: Package },
-  { label: "Orders/Day", value: "284K", change: "+12%", trend: "up", period: "vs last month", icon: ShoppingCart },
-  { label: "API Uptime", value: "99.99%", change: "0%", trend: "neutral", period: "Last 30 days", icon: Server },
-  { label: "Avg Response", value: "42ms", change: "-8ms", trend: "up", period: "P99: 180ms", icon: Activity },
-];
-
-const serviceHealth = [
-  { name: "Auth Service", status: "healthy", latency: "12ms", uptime: "99.99%", icon: Shield },
-  { name: "Inventory Service", status: "healthy", latency: "38ms", uptime: "99.98%", icon: Package },
-  { name: "Order Service", status: "healthy", latency: "45ms", uptime: "99.99%", icon: ShoppingCart },
-  { name: "Warehouse Service", status: "degraded", latency: "120ms", uptime: "99.95%", icon: HardDrive },
-  { name: "Tenant Service", status: "healthy", latency: "15ms", uptime: "99.99%", icon: Building2 },
-  { name: "Billing Service", status: "healthy", latency: "52ms", uptime: "99.97%", icon: Database },
-  { name: "Movement Service", status: "healthy", latency: "28ms", uptime: "99.98%", icon: Activity },
-  { name: "Alert Service", status: "healthy", latency: "18ms", uptime: "99.99%", icon: AlertTriangle },
-];
-
-const infrastructureMetrics = [
-  { label: "CPU Usage", value: "34%", icon: Cpu, color: "text-success" },
-  { label: "Memory", value: "62%", icon: HardDrive, color: "text-warning" },
-  { label: "Network I/O", value: "2.4 Gbps", icon: Wifi, color: "text-info" },
-  { label: "DB Connections", value: "847/2000", icon: Database, color: "text-primary" },
-];
-
-const revenueData = [
-  { label: "MRR", value: "$284,200", change: "+8.4%" },
-  { label: "ARR", value: "$3.41M", change: "+22.1%" },
-  { label: "Churn Rate", value: "1.2%", change: "-0.3%" },
-  { label: "ARPU", value: "$227", change: "+5.6%" },
-];
-
-const agentOverview = [
-  { name: "Reorder Agent", activeInstances: 342, tasksToday: 1820, status: "running", type: "automation" },
-  { name: "Forecast Agent", activeInstances: 128, tasksToday: 450, status: "running", type: "analytics" },
-  { name: "Anomaly Detector", activeInstances: 89, tasksToday: 2100, status: "running", type: "monitoring" },
-  { name: "Sync Agent", activeInstances: 56, tasksToday: 890, status: "paused", type: "integration" },
-];
-
-const adminUsers = [
-  { name: "Sarah Kim", email: "sarah@inventoryos.io", role: "Admin", region: "US-East", lastActive: "2 min ago" },
-  { name: "James Liu", email: "james@inventoryos.io", role: "Admin", region: "EU-West", lastActive: "15 min ago" },
-  { name: "Priya Patel", email: "priya@inventoryos.io", role: "Admin", region: "AP-South", lastActive: "1 hr ago" },
-];
-
-const recentAlerts = [
-  { message: "Tenant 'RetailMax' approaching storage limit (92%)", severity: "warning", time: "5 min ago" },
-  { message: "Warehouse Service latency spike detected (120ms → 450ms)", severity: "error", time: "12 min ago" },
-  { message: "New enterprise signup: 'LogiChain Solutions'", severity: "info", time: "1 hr ago" },
-  { message: "Database replica lag > 500ms in us-east-2", severity: "warning", time: "2 hrs ago" },
-  { message: "SSL certificate renewal for api.inventoryos.com", severity: "info", time: "3 hrs ago" },
-  { message: "Rate limit threshold reached for tenant 'AutoParts Hub'", severity: "warning", time: "4 hrs ago" },
-];
-
-const topTenants = [
-  { name: "GlobalTech Corp", users: 2450, skus: 890000, orders: 45000, mrr: "$12,400", plan: "Enterprise", health: 98 },
-  { name: "RetailMax Inc", users: 1800, skus: 650000, orders: 38000, mrr: "$8,900", plan: "Enterprise", health: 92 },
-  { name: "FreshSupply Co", users: 920, skus: 420000, orders: 28000, mrr: "$5,200", plan: "Business", health: 99 },
-  { name: "AutoParts Hub", users: 560, skus: 380000, orders: 22000, mrr: "$3,800", plan: "Business", health: 85 },
-  { name: "MedEquip Direct", users: 340, skus: 180000, orders: 12000, mrr: "$2,400", plan: "Pro", health: 97 },
-];
+const statusDot: Record<string, string> = {
+  healthy: "bg-success",
+  degraded: "bg-warning",
+  down: "bg-destructive",
+};
 
 const severityStyle: Record<string, string> = {
   warning: "bg-warning/10 text-warning border-warning/20",
@@ -92,272 +25,318 @@ const severityStyle: Record<string, string> = {
   info: "bg-info/10 text-info border-info/20",
 };
 
-const statusDot: Record<string, string> = {
-  healthy: "bg-success",
-  degraded: "bg-warning",
-  down: "bg-destructive",
-  running: "bg-success",
-  paused: "bg-warning",
+const toneStyle: Record<string, { box: string; dot: string; text: string }> = {
+  success: { box: "bg-success/10", dot: "bg-success", text: "text-success" },
+  warning: { box: "bg-warning/10", dot: "bg-warning", text: "text-warning" },
+  destructive: { box: "bg-destructive/10", dot: "bg-destructive", text: "text-destructive" },
 };
 
+const Unavailable: React.FC<{ what: string }> = ({ what }) => (
+  <p className="text-sm text-muted-foreground py-6 text-center">{what} unavailable — the service may be down.</p>
+);
+
+const num = (v: unknown) => Number(v ?? 0);
+
 const SuperAdminDashboard: React.FC = () => {
+  const health = useSystemHealth();
+  const analytics = usePlatformAnalytics(30);
+  const users = useUserStats();
+  const inventory = useInventoryStats();
+  const warehouses = useWarehouseStats();
+  const orders = useOrderStats();
+  const subscriptions = useSubscriptions();
+  const audit = useAuditLog(6);
+  const settings = usePublicSettings();
+
+  const refreshAll = () =>
+    [health, analytics, users, inventory, warehouses, orders, subscriptions, audit, settings].forEach((q) => q.refetch());
+
+  // ---- overall status
+  const services = health.data?.services ?? [];
+  const down = services.filter((s) => s.status === "down");
+  const degraded = services.filter((s) => s.status === "degraded");
+  const overall = health.isError
+    ? { label: "Health check failed", tone: "destructive" }
+    : down.length > 0
+      ? { label: `${down.length} service${down.length > 1 ? "s" : ""} down`, tone: "destructive" }
+      : degraded.length > 0
+        ? { label: "Degraded performance", tone: "warning" }
+        : { label: "All systems operational", tone: "success" };
+
+  // ---- KPIs
+  const kpiByLabel = Object.fromEntries((analytics.data?.kpis ?? []).map((k: any) => [k.label, k]));
+  const mrrKpi = kpiByLabel["Monthly Recurring Revenue"];
+  const o = orders.data;
+  const kpis: Kpi[] = [
+    mrrKpi
+      ? { label: "MRR", value: mrrKpi.value, change: mrrKpi.change, direction: mrrKpi.direction, good: mrrKpi.good, icon: DollarSign }
+      : { label: "MRR", value: "—", change: "", direction: "flat", good: true, icon: DollarSign },
+    {
+      label: "Organizations · Tenants",
+      value: subscriptions.data ? `${subscriptions.data.length} · ${subscriptions.data.reduce((s, r) => s + r.tenants, 0)}` : "—",
+      change: kpiByLabel["Active Tenants"]?.change ?? "", direction: kpiByLabel["Active Tenants"]?.direction ?? "flat", good: true, icon: Building2,
+    },
+    {
+      label: "Users", value: users.data ? num(users.data.totalUsers).toLocaleString() : "—",
+      change: users.data ? `+${users.data.newUsers7d} this week` : "", direction: users.data?.newUsers7d > 0 ? "up" : "flat", good: true, icon: Users,
+    },
+    {
+      label: "SKUs", value: inventory.data ? num(inventory.data.totalSkus).toLocaleString() : "—",
+      change: inventory.data ? `${num(inventory.data.totalUnits).toLocaleString()} units` : "", direction: "flat", good: true, icon: Package,
+    },
+    {
+      label: "Orders (30d)", value: o ? num(o.orders30d).toLocaleString() : "—",
+      change: o ? pctChange(num(o.previousOrders30d), num(o.orders30d)) : "", direction: o ? direction(num(o.orders30d) - num(o.previousOrders30d)) : "flat",
+      good: o ? num(o.orders30d) >= num(o.previousOrders30d) : true, icon: ShoppingCart,
+    },
+    {
+      label: "GMV (30d)", value: o ? money(num(o.gmv30d)) : "—",
+      change: o ? pctChange(num(o.previousGmv30d), num(o.gmv30d)) : "", direction: o ? direction(num(o.gmv30d) - num(o.previousGmv30d)) : "flat",
+      good: o ? num(o.gmv30d) >= num(o.previousGmv30d) : true, icon: TrendingUp,
+    },
+  ];
+
+  // ---- activity chart: orders + user signups per day
+  const signupsByDate = Object.fromEntries((users.data?.signupsByDay ?? []).map((p: any) => [p.date, p.signups]));
+  const activity = (o?.daily ?? []).map((d: any) => ({
+    label: format(new Date(d.date), "MMM d"),
+    orders: d.orders,
+    gmv: Math.round(num(d.gmv)),
+    signups: signupsByDate[d.date] ?? 0,
+  }));
+
+  // ---- alerts derived from live data
+  const alerts: { message: string; severity: "info" | "warning" | "error" }[] = [];
+  down.forEach((s) => alerts.push({ message: `${s.name} is not responding (${s.detail})`, severity: "error" }));
+  degraded.forEach((s) => alerts.push({ message: `${s.name} is degraded — ${s.latencyMs ?? "?"}ms, ${s.detail}`, severity: "warning" }));
+  if (settings.data?.maintenanceMode) alerts.push({ message: "Maintenance mode is ON — tenants cannot use the platform", severity: "warning" });
+  (warehouses.data?.mostUtilized ?? []).filter((w: any) => w.utilization > 85)
+    .forEach((w: any) => alerts.push({ message: `Warehouse '${w.name}' (${w.tenantId}) is at ${w.utilization}% capacity`, severity: "warning" }));
+  if (num(inventory.data?.outOfStock) > 0) alerts.push({ message: `${inventory.data.outOfStock} inventory item(s) are out of stock across tenants`, severity: "warning" });
+  const suspended = (analytics.data?.statusBreakdown ?? []).find((s: any) => s.status === "SUSPENDED")?.value ?? 0;
+  if (suspended > 0) alerts.push({ message: `${suspended} tenant(s) suspended`, severity: "error" });
+  (subscriptions.data ?? []).filter((s) => s.trial && s.trialEndsAt && new Date(s.trialEndsAt).getTime() - Date.now() < 7 * 86400_000)
+    .forEach((s) => alerts.push({ message: `Trial for '${s.name}' ends ${formatDistanceToNow(new Date(s.trialEndsAt!), { addSuffix: true })}`, severity: "info" }));
+  if (num(o?.pending) > 0) alerts.push({ message: `${o.pending} order(s) pending across the platform`, severity: "info" });
+
+  const db = health.data?.database;
+  const host = health.data?.host;
+  const memUsed = host?.memoryTotalBytes && host?.memoryFreeBytes !== undefined ? host.memoryTotalBytes - host.memoryFreeBytes : undefined;
+
   return (
     <div className="p-6 space-y-6 animate-fade-in">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
             <Crown className="h-6 w-6 text-primary" /> Super Admin Command Center
           </h1>
           <p className="text-sm text-muted-foreground">
-            Full platform control — infrastructure, tenants, agents, and revenue
+            Live platform state · refreshes every 30s
+            {health.data && ` · checked ${formatDistanceToNow(new Date(health.data.checkedAt), { addSuffix: true })}`}
           </p>
         </div>
         <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 rounded-lg border bg-success/10 px-3 py-1.5">
-            <div className="h-2 w-2 rounded-full bg-success animate-pulse" />
-            <span className="text-xs font-medium text-success">All Systems Operational</span>
+          <div className={`flex items-center gap-2 rounded-lg border px-3 py-1.5 ${toneStyle[overall.tone].box}`}>
+            <div className={`h-2 w-2 rounded-full animate-pulse ${toneStyle[overall.tone].dot}`} />
+            <span className={`text-xs font-medium ${toneStyle[overall.tone].text}`}>{overall.label}</span>
           </div>
-          <div className="flex items-center gap-2 rounded-lg border bg-primary/10 px-3 py-1.5">
-            <Lock className="h-3 w-3 text-primary" />
-            <span className="text-xs font-medium text-primary">Super Admin Access</span>
-          </div>
+          <Button variant="outline" size="sm" onClick={refreshAll}><RefreshCw className="h-4 w-4 mr-1" /> Refresh</Button>
         </div>
       </div>
 
-      {/* Platform KPIs */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
-        {platformKPIs.map((m) => (
-          <div key={m.label} className="metric-card">
-            <div className="flex items-center justify-between mb-2">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent">
-                <m.icon className="h-4 w-4 text-accent-foreground" />
-              </div>
-              {m.trend !== "neutral" && (
-                <span className={`flex items-center gap-0.5 text-xs font-medium ${m.trend === "up" ? "text-success" : "text-destructive"}`}>
-                  {m.trend === "up" ? <ArrowUpRight className="h-3 w-3" /> : <ArrowDownRight className="h-3 w-3" />}
-                  {m.change}
-                </span>
-              )}
-            </div>
-            <div className="text-xl font-bold text-foreground">{m.value}</div>
-            <div className="text-xs text-muted-foreground">{m.label}</div>
-            <div className="text-[10px] text-muted-foreground/60 mt-0.5">{m.period}</div>
-          </div>
-        ))}
+      {settings.data?.maintenanceMode && (
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-warning/30 bg-warning/10 px-4 py-3 text-sm">
+          <span className="flex items-center gap-2 text-warning font-medium"><Wrench className="h-4 w-4" /> Maintenance mode is on. Only super admins can use the platform.</span>
+          <Button asChild size="sm" variant="outline"><Link to="/super-admin/settings">Manage</Link></Button>
+        </div>
+      )}
+
+      {/* KPIs */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+        {kpis.map((k) => <KpiCard key={k.label} kpi={k} />)}
       </div>
 
-      {/* Microservice Health + Infrastructure + Revenue */}
+      {/* Service health + infrastructure */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 bg-card rounded-lg border shadow-card">
-          <div className="flex items-center justify-between px-5 py-4 border-b">
-            <h2 className="section-title flex items-center gap-2">
-              <Globe className="h-5 w-5 text-muted-foreground" /> Microservice Health
-            </h2>
-            <span className="text-xs text-muted-foreground">Auto-refreshes every 30s</span>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4">
-            {serviceHealth.map((svc) => (
-              <div key={svc.name} className="flex items-center justify-between rounded-lg border p-3 hover:bg-muted/30 transition-colors">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-secondary">
-                    <svc.icon className="h-4 w-4 text-foreground" />
+        <ChartCard title="Service Health" icon={Server} className="lg:col-span-2">
+          {health.isError ? <Unavailable what="Health data" /> : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+              {services.map((s) => (
+                <div key={s.key} className="rounded-lg border p-3" title={s.detail}>
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium text-foreground">{s.name}</span>
+                    <span className={`h-2.5 w-2.5 rounded-full ${statusDot[s.status]}`} />
                   </div>
-                  <div>
-                    <p className="text-sm font-medium text-foreground">{svc.name}</p>
-                    <p className="text-xs text-muted-foreground">Latency: {svc.latency} · Uptime: {svc.uptime}</p>
+                  <div className="mt-1 flex items-center justify-between text-xs text-muted-foreground">
+                    <span className="capitalize">{s.status}</span>
+                    <span>{s.latencyMs !== null ? `${s.latencyMs} ms` : "—"}</span>
                   </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <div className={`h-2.5 w-2.5 rounded-full ${statusDot[svc.status]}`} />
-                  <span className={`text-xs font-medium capitalize ${svc.status === "healthy" ? "text-success" : "text-warning"}`}>
-                    {svc.status}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="space-y-4">
-          <div className="bg-card rounded-lg border shadow-card p-5">
-            <h3 className="text-sm font-semibold text-foreground mb-4 flex items-center gap-2">
-              <Cpu className="h-4 w-4 text-muted-foreground" /> Infrastructure
-            </h3>
-            <div className="space-y-4">
-              {infrastructureMetrics.map((inf) => (
-                <div key={inf.label}>
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="text-xs text-muted-foreground flex items-center gap-1.5">
-                      <inf.icon className={`h-3.5 w-3.5 ${inf.color}`} /> {inf.label}
-                    </span>
-                    <span className="text-xs font-medium text-foreground">{inf.value}</span>
-                  </div>
-                  <div className="h-1.5 rounded-full bg-secondary">
-                    <div
-                      className={`h-full rounded-full ${inf.label === "Memory" ? "bg-warning" : "bg-primary"}`}
-                      style={{ width: inf.value.includes("%") ? inf.value : "42%" }}
-                    />
-                  </div>
+                  <p className="mt-1 text-[11px] text-muted-foreground truncate">{s.detail}</p>
                 </div>
               ))}
             </div>
-          </div>
+          )}
+        </ChartCard>
 
-          <div className="bg-card rounded-lg border shadow-card p-5">
-            <h3 className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
-              <TrendingUp className="h-4 w-4 text-muted-foreground" /> Revenue
-            </h3>
+        <ChartCard title="Infrastructure" icon={Cpu}>
+          {health.isError || !host ? <Unavailable what="Infrastructure data" /> : (
+            <div className="space-y-3 text-sm">
+              <Metric icon={Cpu} label="Host CPU load" value={host.cpuLoad !== undefined ? `${host.cpuLoad}% of ${host.processors} cores` : `${host.processors} cores`} />
+              <Metric icon={HardDrive} label="Host memory" value={memUsed !== undefined ? `${formatBytes(memUsed)} / ${formatBytes(host.memoryTotalBytes)}` : "—"} />
+              <Metric icon={Database} label="Postgres connections" value={db?.connections !== undefined ? `${db.connections} / ${db.maxConnections}` : "—"} />
+              <Metric icon={Activity} label="Control-plane uptime" value={formatDuration(host.uptimeSeconds)} />
+              <div className="pt-2 border-t">
+                <p className="text-xs font-medium text-muted-foreground mb-2">Database size {db?.version && `· PostgreSQL ${db.version.split(" ")[0]}`}</p>
+                <div className="space-y-1">
+                  {(db?.databases ?? []).map((d) => (
+                    <div key={d.name} className="flex justify-between text-xs">
+                      <span className="font-mono text-muted-foreground">{d.name}</span>
+                      <span className="text-foreground">{formatBytes(d.bytes)}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </ChartCard>
+      </div>
+
+      {/* Activity + revenue */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <ChartCard title="Platform Activity (30 days)" icon={Activity} className="lg:col-span-2">
+          {orders.isError ? <Unavailable what="Order data" /> : activity.length === 0 ? <EmptyChart message="No activity yet" /> : (
+            <ResponsiveContainer width="100%" height={260}>
+              <ComposedChart data={activity}>
+                <CartesianGrid strokeDasharray="3 3" stroke={CHART.grid} />
+                <XAxis dataKey="label" tick={CHART.tick} interval="preserveStartEnd" />
+                <YAxis allowDecimals={false} tick={CHART.tick} />
+                <Tooltip contentStyle={CHART.tooltip} />
+                <Legend />
+                <Bar dataKey="orders" name="Orders" fill={CHART.primary} radius={[4, 4, 0, 0]} />
+                <Line type="monotone" dataKey="signups" name="New users" stroke={CHART.success} strokeWidth={2} dot={false} />
+              </ComposedChart>
+            </ResponsiveContainer>
+          )}
+        </ChartCard>
+
+        <ChartCard title="Revenue Snapshot" icon={DollarSign}>
+          {analytics.isError ? <Unavailable what="Revenue data" /> : (
             <div className="space-y-3">
-              {revenueData.map((r) => (
-                <div key={r.label} className="flex items-center justify-between">
-                  <span className="text-xs text-muted-foreground">{r.label}</span>
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-semibold text-foreground">{r.value}</span>
-                    <span className="text-xs font-medium text-success">{r.change}</span>
+              {["Monthly Recurring Revenue", "ARPU (per org)", "Paying Organizations", "Churn Rate"].map((label) => {
+                const k = kpiByLabel[label];
+                return (
+                  <div key={label} className="flex items-center justify-between">
+                    <span className="text-sm text-muted-foreground">{label}</span>
+                    <div className="text-right">
+                      <span className="text-sm font-bold text-foreground">{k?.value ?? "—"}</span>
+                      {k?.change && <span className={`ml-2 text-xs ${k.good ? "text-success" : "text-destructive"}`}>{k.change}</span>}
+                    </div>
                   </div>
-                </div>
+                );
+              })}
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-muted-foreground">ARR (run-rate)</span>
+                <span className="text-sm font-bold text-foreground">
+                  {money((subscriptions.data ?? []).reduce((s, r) => s + r.mrr, 0) * 12)}
+                </span>
+              </div>
+              <Button asChild variant="outline" size="sm" className="w-full mt-2">
+                <Link to="/super-admin/revenue">Open Revenue <ArrowRight className="h-4 w-4 ml-1" /></Link>
+              </Button>
+            </div>
+          )}
+        </ChartCard>
+      </div>
+
+      {/* Alerts + organizations */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <ChartCard title={`Platform Alerts (${alerts.length})`} icon={AlertTriangle}>
+          {alerts.length === 0 ? (
+            <p className="text-sm text-muted-foreground py-6 text-center">No issues detected.</p>
+          ) : (
+            <div className="space-y-2 max-h-80 overflow-y-auto">
+              {alerts.map((a, i) => (
+                <div key={i} className={`rounded-lg border px-3 py-2 text-sm ${severityStyle[a.severity]}`}>{a.message}</div>
               ))}
             </div>
-          </div>
-        </div>
-      </div>
+          )}
+        </ChartCard>
 
-      {/* Agent Overview + Admin Users */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-card rounded-lg border shadow-card">
-          <div className="flex items-center justify-between px-5 py-4 border-b">
-            <h2 className="section-title flex items-center gap-2">
-              <Bot className="h-5 w-5 text-muted-foreground" /> Agent Fleet Overview
-            </h2>
-            <a href="/super-admin/agents" className="text-sm text-primary hover:underline">Manage</a>
-          </div>
-          <div className="divide-y">
-            {agentOverview.map((agent) => (
-              <div key={agent.name} className="flex items-center justify-between px-5 py-3 hover:bg-muted/30 transition-colors">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent">
-                    <Zap className="h-4 w-4 text-accent-foreground" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-foreground">{agent.name}</p>
-                    <p className="text-xs text-muted-foreground">{agent.activeInstances} instances · {agent.tasksToday} tasks today</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <div className={`h-2 w-2 rounded-full ${statusDot[agent.status]}`} />
-                  <span className={`text-xs font-medium capitalize ${agent.status === "running" ? "text-success" : "text-warning"}`}>
-                    {agent.status}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="bg-card rounded-lg border shadow-card">
-          <div className="flex items-center justify-between px-5 py-4 border-b">
-            <h2 className="section-title flex items-center gap-2">
-              <Shield className="h-5 w-5 text-muted-foreground" /> Admin Users
-            </h2>
-            <a href="/super-admin/admins" className="text-sm text-primary hover:underline">Manage</a>
-          </div>
-          <div className="divide-y">
-            {adminUsers.map((admin) => (
-              <div key={admin.email} className="flex items-center justify-between px-5 py-3 hover:bg-muted/30 transition-colors">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-primary-foreground text-sm font-medium">
-                    {admin.name.charAt(0)}
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-foreground">{admin.name}</p>
-                    <p className="text-xs text-muted-foreground">{admin.email} · {admin.region}</p>
-                  </div>
-                </div>
-                <div className="text-xs text-muted-foreground">{admin.lastActive}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Top Tenants + System Alerts */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 bg-card rounded-lg border shadow-card">
-          <div className="flex items-center justify-between px-5 py-4 border-b">
-            <h2 className="section-title flex items-center gap-2">
-              <TrendingUp className="h-5 w-5 text-muted-foreground" /> Top Tenants
-            </h2>
-            <a href="/super-admin/tenants" className="text-sm text-primary hover:underline">View all</a>
-          </div>
-          <div className="overflow-x-auto">
+        <ChartCard title="Top Organizations" icon={Building2}>
+          {analytics.isError ? <Unavailable what="Organization data" /> : (analytics.data?.topOrganizations ?? []).length === 0 ? (
+            <EmptyChart message="No active organizations" height={120} />
+          ) : (
             <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Tenant</th>
-                  <th>Users</th>
-                  <th>SKUs</th>
-                  <th>Orders/Mo</th>
-                  <th>MRR</th>
-                  <th>Plan</th>
-                  <th>Health</th>
-                </tr>
-              </thead>
+              <thead><tr><th>Organization</th><th>Plan</th><th className="text-right">Tenants</th><th className="text-right">MRR</th></tr></thead>
               <tbody>
-                {topTenants.map((t) => (
-                  <tr key={t.name}>
-                    <td className="font-medium">{t.name}</td>
-                    <td>{t.users.toLocaleString()}</td>
-                    <td>{t.skus.toLocaleString()}</td>
-                    <td>{t.orders.toLocaleString()}</td>
-                    <td className="font-medium">{t.mrr}</td>
-                    <td><span className="status-badge bg-primary/10 text-primary">{t.plan}</span></td>
-                    <td>
-                      <div className="flex items-center gap-2">
-                        <div className="h-1.5 w-12 rounded-full bg-secondary">
-                          <div
-                            className={`h-full rounded-full ${t.health >= 95 ? "bg-success" : t.health >= 90 ? "bg-warning" : "bg-destructive"}`}
-                            style={{ width: `${t.health}%` }}
-                          />
-                        </div>
-                        <span className="text-xs text-muted-foreground">{t.health}%</span>
-                      </div>
-                    </td>
+                {analytics.data.topOrganizations.map((org: any) => (
+                  <tr key={org.orgCode}>
+                    <td><div className="font-medium">{org.name}</div><div className="font-mono text-xs text-muted-foreground">{org.orgCode}</div></td>
+                    <td>{org.plan}</td>
+                    <td className="text-right">{org.tenants}</td>
+                    <td className="text-right font-medium">{money(org.mrr)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
-        </div>
+          )}
+        </ChartCard>
+      </div>
 
-        <div className="bg-card rounded-lg border shadow-card">
-          <div className="flex items-center justify-between px-5 py-4 border-b">
-            <h2 className="section-title flex items-center gap-2">
-              <AlertTriangle className="h-5 w-5 text-warning" /> System Alerts
-            </h2>
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-warning text-[10px] font-bold text-warning-foreground">
-              {recentAlerts.length}
-            </span>
-          </div>
-          <div className="divide-y max-h-[400px] overflow-y-auto">
-            {recentAlerts.map((alert, i) => (
-              <div key={i} className="px-4 py-3 hover:bg-muted/50 transition-colors">
-                <div className="flex items-start gap-2">
-                  <span className={`mt-0.5 inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-semibold uppercase ${severityStyle[alert.severity]}`}>
-                    {alert.severity}
-                  </span>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm text-foreground leading-snug">{alert.message}</p>
-                    <p className="text-xs text-muted-foreground mt-1">{alert.time}</p>
+      {/* Admins + audit */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <ChartCard title={`Administrators (${users.data?.admins?.length ?? 0})`} icon={Shield}>
+          {users.isError ? <Unavailable what="User data" /> : (
+            <div className="space-y-2">
+              {(users.data?.admins ?? []).slice(0, 6).map((a: any) => (
+                <div key={a.email} className="flex items-center justify-between rounded-lg border p-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-foreground truncate">{a.name}</p>
+                    <p className="text-xs text-muted-foreground truncate">{a.email} · {a.orgId ?? a.tenantId}</p>
                   </div>
+                  <span className={`status-badge text-xs ${a.role === "SUPER_ADMIN" ? "bg-primary/10 text-primary" : "bg-info/10 text-info"}`}>
+                    {a.role === "SUPER_ADMIN" ? "Super Admin" : "Org Admin"}
+                  </span>
                 </div>
-              </div>
-            ))}
-          </div>
-        </div>
+              ))}
+              <Button asChild variant="ghost" size="sm" className="w-full">
+                <Link to="/super-admin/users">All users ({num(users.data?.totalUsers)})</Link>
+              </Button>
+            </div>
+          )}
+        </ChartCard>
+
+        <ChartCard title="Recent Admin Activity" icon={ScrollText}>
+          {audit.isError ? <Unavailable what="Audit log" /> : (audit.data ?? []).length === 0 ? (
+            <p className="text-sm text-muted-foreground py-6 text-center">No audited changes yet.</p>
+          ) : (
+            <div className="space-y-2">
+              {audit.data!.map((e) => (
+                <div key={e.id} className="rounded-lg border p-3">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-semibold text-foreground">{e.action.replace(/_/g, " ").toLowerCase()}</span>
+                    <span className="text-muted-foreground">{formatDistanceToNow(new Date(e.createdAt), { addSuffix: true })}</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-1 truncate" title={e.details}>{e.actor} · {e.target} · {e.details}</p>
+                </div>
+              ))}
+              <Button asChild variant="ghost" size="sm" className="w-full">
+                <Link to="/super-admin/settings?tab=audit">Full audit log</Link>
+              </Button>
+            </div>
+          )}
+        </ChartCard>
       </div>
     </div>
   );
 };
+
+const Metric: React.FC<{ icon: React.ComponentType<{ className?: string }>; label: string; value: string }> = ({ icon: Icon, label, value }) => (
+  <div className="flex items-center justify-between">
+    <span className="flex items-center gap-2 text-muted-foreground"><Icon className="h-4 w-4" /> {label}</span>
+    <span className="font-medium text-foreground">{value}</span>
+  </div>
+);
 
 export default SuperAdminDashboard;

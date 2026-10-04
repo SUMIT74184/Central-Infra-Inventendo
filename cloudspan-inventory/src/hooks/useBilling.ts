@@ -30,6 +30,33 @@ export interface Invoice {
   updatedAt: string;
 }
 
+export type SubscriptionTier = 'BASIC' | 'STANDARD' | 'PREMIUM' | 'ENTERPRISE';
+
+/** Mirrors PlanCatalog.Plan in tenant-service. A limit of -1 means unlimited. */
+export interface Plan {
+  tier: SubscriptionTier;
+  name: string;
+  monthlyPrice: number;
+  maxUsers: number;
+  maxTenants: number;
+  maxWarehouses: number;
+  maxSkus: number;
+  maxStorageGb: number;
+  apiCallsPerDay: number;
+  apiAccess: boolean;
+  advancedAnalytics: boolean;
+  prioritySupport: boolean;
+  customIntegrations: boolean;
+  features: string[];
+}
+
+export const UNLIMITED = -1;
+export const isUnlimited = (limit: number | null | undefined) => limit === UNLIMITED;
+export const TIER_ORDER: SubscriptionTier[] = ['BASIC', 'STANDARD', 'PREMIUM', 'ENTERPRISE'];
+export const tierRank = (tier: SubscriptionTier | null | undefined) => TIER_ORDER.indexOf(tier ?? 'BASIC');
+export const formatLimit = (limit: number | null | undefined) =>
+  limit === null || limit === undefined ? '—' : isUnlimited(limit) ? 'Unlimited' : limit.toLocaleString();
+
 export const useBilling = () => {
   const queryClient = useQueryClient();
   const tenantId = useAuthStore((state) => state.tenantId);
@@ -56,11 +83,21 @@ export const useBilling = () => {
     enabled: !!tenantId,
   });
 
+  const plansQuery = useQuery<Plan[]>({
+    queryKey: ['subscription-plans'],
+    queryFn: async () => {
+      const response = await apiClient.get(`/api/v1/tenants/plans`);
+      return response.data;
+    },
+    staleTime: 10 * 60 * 1000,
+  });
+
   const usersQuery = useQuery({
     queryKey: ['tenant-users', tenantId],
     queryFn: async () => {
       const response = await apiClient.get(`/api/auth/users`);
-      return response.data;
+      // The endpoint returns { tenantId, totalUsers, users }
+      return Array.isArray(response.data) ? response.data : (response.data?.users ?? []);
     },
     enabled: !!tenantId,
   });
@@ -90,12 +127,13 @@ export const useBilling = () => {
   });
 
   const updateSubscriptionMutation = useMutation({
-    mutationFn: async (tier: 'BASIC' | 'STANDARD' | 'PREMIUM' | 'ENTERPRISE') => {
+    mutationFn: async (tier: SubscriptionTier) => {
       const response = await apiClient.patch(`/api/v1/tenants/${tenantId}/subscription?tier=${tier}`);
       return response.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['tenant-details', tenantId] });
+      queryClient.invalidateQueries({ queryKey: ['tenant-details'] });
+      queryClient.invalidateQueries({ queryKey: ['tenant-plan'] });
       toast.success('Subscription plan updated successfully!');
     },
     onError: (error: any) => {
@@ -108,6 +146,8 @@ export const useBilling = () => {
     isLoadingInvoices: invoicesQuery.isLoading,
     invoicesError: invoicesQuery.error,
     tenantDetails: tenantQuery.data || null,
+    plans: plansQuery.data || [],
+    isLoadingPlans: plansQuery.isLoading,
     isLoadingTenant: tenantQuery.isLoading,
     teamMembers: usersQuery.data || [],
     isLoadingTeam: usersQuery.isLoading,

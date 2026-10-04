@@ -39,7 +39,7 @@ public class Tenant {
     @Column(length = 500)
     private String address;
 
-    @Column(length = 10)
+    @Column(length = 20)
     private String contactPhone;
 
     @Column(length = 500)
@@ -61,6 +61,12 @@ public class Tenant {
 
     @Column(name = "api_rate_limit")
     private Integer apiRateLimit = 1000;
+
+    @Column(name = "max_warehouses")
+    private Integer maxWarehouses;
+
+    @Column(name = "max_skus")
+    private Integer maxSkus;
 
     @Column(name = "database_schema", length = 100)
     private String databaseSchema;

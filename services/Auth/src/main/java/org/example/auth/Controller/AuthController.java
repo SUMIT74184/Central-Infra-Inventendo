@@ -161,7 +161,10 @@ public class AuthController {
         String token = authHeader.substring(7);
         String tenantId = jwtUtil.extractTenantId(token);
 
-        List<User> users = authService.getUsersByTenant(tenantId);
+        // Super admins see every user on the platform; tenant admins only their tenant
+        boolean superAdmin = SecurityContextHolder.getContext().getAuthentication().getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_SUPER_ADMIN"));
+        List<User> users = superAdmin ? authService.getAllUsers() : authService.getUsersByTenant(tenantId);
 
         Map<String, Object> response = new HashMap<>();
         response.put("tenantId", tenantId);
@@ -236,7 +239,16 @@ public class AuthController {
         summary.put("enabled", user.isEnabled());
         summary.put("accountNonLocked", user.isAccountNonLocked());
         summary.put("createdAt", user.getCreatedAt());
+        summary.put("tenantId", user.getTenantId());
+        summary.put("orgId", user.getOrgId());
         return summary;
+    }
+
+    /** Platform-wide user statistics for the super-admin Command Center. */
+    @GetMapping("/admin/stats")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ResponseEntity<Map<String, Object>> getUserStats() {
+        return ResponseEntity.ok(authService.getPlatformUserStats());
     }
 
     private String extractTokenFromContext(){

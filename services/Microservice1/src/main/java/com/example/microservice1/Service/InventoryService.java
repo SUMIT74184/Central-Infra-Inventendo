@@ -29,12 +29,18 @@ import java.util.stream.Collectors;
 public class InventoryService {
 
     private final InventoryRepository inventoryRepository;
+    private final TenantPlanClient tenantPlanClient;
 
     private final KafkaTemplate<String,Object> kafkaTemplate;
 
     @Transactional
     @CacheEvict(value = "inventory", key = "#request.sku")
     public InventoryResponse createInventory(InventoryRequest request, String tenantId){
+        // A SKU stocked in another warehouse is not a new SKU, so only new SKUs count against the plan
+        if (!inventoryRepository.existsBySkuAndTenantId(request.getSku(), tenantId)) {
+            tenantPlanClient.enforce(tenantId, "maxSkus",
+                    inventoryRepository.countDistinctSkusByTenantId(tenantId), "SKUs");
+        }
         Inventory inventory = new Inventory();
         inventory.setSku(request.getSku());
         inventory.setProductName(request.getProductName());
@@ -76,6 +82,23 @@ public class InventoryService {
     public org.springframework.data.domain.Page<InventoryResponse> getInventoryByWarehouse(String warehouseId, int page, int size, String tenantId){
         return inventoryRepository.findByWarehouseIdAndTenantId(warehouseId, tenantId, org.springframework.data.domain.PageRequest.of(page, size))
                 .map(InventoryResponse::fromEntity);
+    }
+
+    public List<String> getTenantIds(){
+        return inventoryRepository.findDistinctTenantIds();
+    }
+
+    public List<InventoryResponse> getAllInventoryForTenant(String tenantId){
+        return inventoryRepository.findByTenantId(tenantId, org.springframework.data.domain.Pageable.unpaged()).stream()
+                .map(InventoryResponse::fromEntity)
+                .collect(Collectors.toList());
+    }
+
+    public boolean isAvailableAt(String sku, Integer quantity, String warehouseId, String tenantId){
+        return inventoryRepository.findBySkuAndTenantId(sku, tenantId)
+                .filter(inv -> warehouseId == null || warehouseId.equals(inv.getWarehouseId()))
+                .map(inv -> inv.getAvailableQuantity() >= quantity)
+                .orElse(false);
     }
 
     public List<InventoryResponse> getLowStockItems(String tenantId){

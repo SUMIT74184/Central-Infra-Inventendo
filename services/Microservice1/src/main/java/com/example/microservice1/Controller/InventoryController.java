@@ -32,6 +32,31 @@ public class InventoryController {
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
+    /** Distinct tenants that own inventory — used by the Stock Transfer Agent */
+    @GetMapping("/tenants")
+    public ResponseEntity<List<String>> getTenantIds() {
+        return ResponseEntity.ok(inventoryService.getTenantIds());
+    }
+
+    /** Every inventory row of a tenant (unpaged) — used by the Stock Transfer Agent */
+    @GetMapping("/all")
+    public ResponseEntity<List<InventoryResponse>> getAllInventoryForTenant(
+            @RequestHeader("X-Tenant-Id") String tenantId
+    ){
+        return ResponseEntity.ok(inventoryService.getAllInventoryForTenant(tenantId));
+    }
+
+    /** Whether a SKU has enough available stock, optionally at a specific warehouse — used by the Order Router */
+    @GetMapping("/check-availability")
+    public ResponseEntity<Boolean> checkAvailabilityAtWarehouse(
+            @RequestParam String sku,
+            @RequestParam Integer quantity,
+            @RequestParam(required = false) String warehouseId,
+            @RequestHeader("X-Tenant-Id") String tenantId
+    ){
+        return ResponseEntity.ok(inventoryService.isAvailableAt(sku, quantity, warehouseId, tenantId));
+    }
+
     @GetMapping("/{sku}")
     public ResponseEntity<InventoryResponse> getInventoryBySku(
             @PathVariable String sku,

@@ -79,6 +79,10 @@ public class Alert {
         if (status == null) {
             status = AlertStatus.PENDING;
         }
+        // @Builder ignores the field initializer, so builder-created alerts arrive with null
+        if (notificationSent == null) {
+            notificationSent = false;
+        }
     }
 
     @PreUpdate

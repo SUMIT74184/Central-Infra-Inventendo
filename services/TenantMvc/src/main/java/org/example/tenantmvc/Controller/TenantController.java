@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.tenantmvc.Dto.TenantDto;
 import org.example.tenantmvc.Entity.Tenant;
+import org.example.tenantmvc.Service.PlanCatalog;
 import org.example.tenantmvc.Service.TenantService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -22,9 +23,21 @@ public class TenantController {
     private final TenantService tenantService;
 
     @GetMapping("/analytics")
-    public ResponseEntity<Map<String, Object>> getPlatformAnalytics() {
-        log.info("Request to get platform analytics");
-        return ResponseEntity.ok(tenantService.getPlatformAnalytics());
+    public ResponseEntity<Map<String, Object>> getPlatformAnalytics(
+            @RequestParam(defaultValue = "30") int days,
+            @RequestHeader(value = "X-User-Roles", required = false) String roles
+    ) {
+        log.info("Request to get platform analytics for {} days", days);
+        // Platform-wide revenue and tenant data is for super admins only
+        if (!TenantService.isSuperAdmin(roles)) {
+            throw new SecurityException("Platform analytics are available to super admins only");
+        }
+        return ResponseEntity.ok(tenantService.getPlatformAnalytics(Math.max(1, Math.min(days, 365))));
+    }
+
+    @GetMapping("/plans")
+    public ResponseEntity<List<PlanCatalog.Plan>> getPlans() {
+        return ResponseEntity.ok(tenantService.getPlans());
     }
 
     @GetMapping("/dashboard")
@@ -60,11 +73,12 @@ public class TenantController {
     @PostMapping
     public ResponseEntity<TenantDto>createTenant(
             @Valid @RequestBody TenantDto tenantDto,
-            @RequestHeader(value = "X-Org-Id", required = false) String orgCode
+            @RequestHeader(value = "X-Org-Id", required = false) String orgCode,
+            @RequestHeader(value = "X-User-Roles", required = false) String roles
     ){
         log.info("Request to create tenant under orgCode: {}", orgCode);
         String activeOrgCode = orgCode != null && !orgCode.isEmpty() ? orgCode : tenantDto.getOrgCode();
-        TenantDto createdTenant = tenantService.createTenant(tenantDto, activeOrgCode);
+        TenantDto createdTenant = tenantService.createTenant(tenantDto, activeOrgCode, TenantService.isSuperAdmin(roles));
         return new ResponseEntity<>(createdTenant, HttpStatus.CREATED);
     }
 
@@ -103,22 +117,25 @@ public class TenantController {
     @PatchMapping("/{tenantCode}/status")
     public ResponseEntity<Void> updateTenantStatus(
             @PathVariable String tenantCode,
-            @RequestParam Tenant.TenantStatus status
+            @RequestParam Tenant.TenantStatus status,
+            @RequestHeader(value = "X-User-Email", required = false) String actor
     ){
         log.info("Request to update tenant status: {} to {}",tenantCode,status);
-        tenantService.updateTenantStatus(tenantCode,status);
+        tenantService.updateTenantStatus(tenantCode,status,actor);
         return ResponseEntity.ok().build();
 
     }
 
     @PatchMapping("/{tenantCode}/subscription")
-    public ResponseEntity<Void>upgradeTenantSubscription(
+    public ResponseEntity<TenantDto>changeSubscription(
             @PathVariable String tenantCode,
-            @RequestParam Tenant.SubscriptionTier tier
+            @RequestParam Tenant.SubscriptionTier tier,
+            @RequestHeader(value = "X-Org-Id", required = false) String orgCode,
+            @RequestHeader(value = "X-User-Roles", required = false) String roles,
+            @RequestHeader(value = "X-User-Email", required = false) String actor
     ){
-        log.info("Request to upgrade tenant subscription: {} to {}",tenantCode,tier);
-        tenantService.upgradeTenantSubscription(tenantCode,tier);
-        return ResponseEntity.ok().build();
+        log.info("Request to change subscription of {} to {}",tenantCode,tier);
+        return ResponseEntity.ok(tenantService.changeSubscription(tenantCode, tier, orgCode, roles, actor));
     }
 
 

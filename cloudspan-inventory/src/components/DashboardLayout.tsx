@@ -33,6 +33,7 @@ import GlobalSearch from "@/components/GlobalSearch";
 import apiClient from "@/api/client";
 import { toast } from "sonner";
 import { ModeToggle } from "@/components/ModeToggle";
+import PlatformBanner from "@/components/PlatformBanner";
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
@@ -76,7 +77,7 @@ const superAdminNavItems = [
   { label: "Global Warehouses", path: "/super-admin/warehouses", icon: Warehouse },
   { label: "Global Movements", path: "/super-admin/movements", icon: ArrowLeftRight },
   { label: "Alert Service", path: "/super-admin/alerts", icon: Bell },
-  { label: "Revenue & Billing", path: "/super-admin/billing", icon: CreditCard },
+  { label: "Revenue", path: "/super-admin/revenue", icon: CreditCard },
   { label: "Platform Settings", path: "/super-admin/settings", icon: Settings },
 ];
 
@@ -110,6 +111,13 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
   }, [accessToken]);
 
   useEffect(() => {
+    // Super admins can switch into any tenant to inspect its data on the Global pages
+    if (user?.role === "super_admin") {
+      apiClient.get("/api/v1/tenants")
+        .then((res) => setTenants(res.data || []))
+        .catch((err) => console.error("Failed to load tenants", err));
+      return;
+    }
     if (user?.role === "admin" && orgCode) {
       apiClient.get(`/api/v1/tenants/org/${orgCode}`)
         .then((res) => {
@@ -260,7 +268,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            {user?.role === "admin" && tenants.length > 0 && (
+            {(user?.role === "admin" || user?.role === "super_admin") && tenants.length > 0 && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="outline" size="sm" className="flex items-center gap-2 border bg-card">
@@ -271,8 +279,8 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
                     <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56">
-                  <DropdownMenuLabel>Switch Warehouse</DropdownMenuLabel>
+                <DropdownMenuContent align="end" className="w-64 max-h-96 overflow-y-auto">
+                  <DropdownMenuLabel>{user?.role === "super_admin" ? "Inspect Tenant" : "Switch Warehouse"}</DropdownMenuLabel>
                   <DropdownMenuSeparator />
                   {tenants.map((t) => (
                     <DropdownMenuItem
@@ -286,7 +294,8 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
                       }}
                       className={`cursor-pointer ${t.tenantCode === tenantId ? "bg-accent font-medium text-accent-foreground" : ""}`}
                     >
-                      {t.tenantName}
+                      <span className="truncate">{t.tenantName}</span>
+                      {user?.role === "super_admin" && <span className="ml-auto pl-2 font-mono text-[10px] text-muted-foreground">{t.orgCode}</span>}
                     </DropdownMenuItem>
                   ))}
                 </DropdownMenuContent>
@@ -361,6 +370,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
           </div>
         </header>
 
+        <PlatformBanner isSuperAdmin={user?.role === "super_admin"} />
         <main className="flex-1 overflow-y-auto">
           {children}
         </main>

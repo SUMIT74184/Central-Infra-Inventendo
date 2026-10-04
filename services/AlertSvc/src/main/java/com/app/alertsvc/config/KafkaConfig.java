@@ -74,4 +74,20 @@ public class KafkaConfig {
                 .replicas(1)
                 .build();
     }
+
+    @Bean
+    public NewTopic agentRunReportsTopic() {
+        return TopicBuilder.name("agent-run-reports")
+                .partitions(3)
+                .replicas(1)
+                .build();
+    }
+
+    @Bean
+    public NewTopic agentCommandsTopic() {
+        return TopicBuilder.name("agent-commands")
+                .partitions(1)
+                .replicas(1)
+                .build();
+    }
 }

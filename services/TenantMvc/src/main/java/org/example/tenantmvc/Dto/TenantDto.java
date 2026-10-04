@@ -7,13 +7,16 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.example.tenantmvc.Entity.Tenant;
 
+import org.example.tenantmvc.Service.PlanCatalog;
+
+import java.io.Serializable;
 import java.time.LocalDateTime;
 
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class TenantDto {
+public class TenantDto implements Serializable {
 
     private Long id;
 
@@ -45,14 +48,18 @@ public class TenantDto {
 
     private Tenant.SubscriptionTier subscriptionTier;
 
-    @Min(value = 1, message = "Max users must be at least 1")
+    // Limits are derived from subscriptionTier via PlanCatalog (-1 = unlimited); request values are ignored.
     private Integer maxUsers;
 
-    @Min(value = 1, message = "Max storage must be at least 1 GB")
     private Integer maxStorageGb;
 
-    @Min(value = 100, message = "API rate limit must be at least 100")
     private Integer apiRateLimit;
+
+    private Integer maxWarehouses;
+
+    private Integer maxSkus;
+
+    private PlanCatalog.Plan plan;
 
     private LocalDateTime createdAt;
 

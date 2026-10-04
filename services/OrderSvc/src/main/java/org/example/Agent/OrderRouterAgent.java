@@ -1,8 +1,8 @@
 package org.example.Agent;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.example.dto.WarehouseDTO;
 import org.example.service.InventoryClient;
 import org.example.service.WarehouseClient;
@@ -19,28 +19,36 @@ import java.util.Map;
 @Slf4j
 public class OrderRouterAgent {
 
+    static final String AGENT_KEY = "order-router";
+
     private final WarehouseClient warehouseClient;
     private final InventoryClient inventoryClient;
     private final KafkaTemplate<String, Object> kafkaTemplate;
-    private final ObjectMapper objectMapper;
+    private final AgentRuntime agentRuntime;
 
     @KafkaListener(topics = "order-created", groupId = "order-router-agent")
-    public void routeOrder(String message) {
+    public void routeOrder(ConsumerRecord<String, Object> record) {
+        long startedAt = System.currentTimeMillis();
+        Map<String, Object> orderEvent = agentRuntime.toMap(record.value());
+        String orderId = orderEvent.get("orderId") != null ? orderEvent.get("orderId").toString() : null;
+        String tenantId = (String) orderEvent.get("tenantId");
+        String orderNumber = orderEvent.get("orderNumber") != null ? orderEvent.get("orderNumber").toString() : orderId;
+
+        if (tenantId == null || !(orderEvent.get("items") instanceof List<?> rawItems) || rawItems.isEmpty()) {
+            log.warn("Invalid order-created event structure");
+            return;
+        }
+        if (agentRuntime.isPaused(AGENT_KEY, tenantId)) {
+            return;
+        }
+
         try {
-            Map<String, Object> orderEvent = objectMapper.readValue(message, Map.class);
-            String orderId = (String) orderEvent.get("orderId");
-            String tenantId = (String) orderEvent.get("tenantId");
-            List<Map<String, Object>> items = (List<Map<String, Object>>) orderEvent.get("items");
-
-            if (tenantId == null || items == null || items.isEmpty()) {
-                log.warn("Invalid order-created event structure");
-                return;
-            }
-
             List<WarehouseDTO> candidateWarehouses = warehouseClient.getAvailableWarehouses(tenantId);
             if (candidateWarehouses == null || candidateWarehouses.isEmpty()) {
                 log.error("No available warehouses found for tenant {}", tenantId);
                 publishRoutingFailed(orderId, tenantId);
+                agentRuntime.report(AGENT_KEY, tenantId, null, "EVENT", "SUCCESS", rawItems.size(), 1,
+                        "Order " + orderNumber + ": no available warehouses, routing failed", startedAt);
                 return;
             }
 
@@ -48,15 +56,16 @@ public class OrderRouterAgent {
             double bestScore = -1;
 
             for (WarehouseDTO warehouse : candidateWarehouses) {
-                double totalScore = 0;
                 boolean canFulfillAll = true;
 
-                for (Map<String, Object> item : items) {
-                    String sku = (String) item.get("sku");
-                    Integer qty = (Integer) item.get("quantity");
-                    
+                for (Object rawItem : rawItems) {
+                    Map<?, ?> item = (Map<?, ?>) rawItem;
+                    String sku = item.get("sku") != null ? item.get("sku").toString() : (String) item.get("productSku");
+                    Integer qty = item.get("quantity") instanceof Number n ? n.intValue() : null;
+
                     try {
-                        boolean hasStock = inventoryClient.checkAvailability(sku, qty, warehouse.getId(), tenantId);
+                        boolean hasStock = sku != null && qty != null
+                                && inventoryClient.checkAvailability(sku, qty, warehouse.getId(), tenantId);
                         if (!hasStock) {
                             canFulfillAll = false;
                             break;
@@ -69,16 +78,16 @@ public class OrderRouterAgent {
                 }
 
                 if (canFulfillAll) {
-                    double utilizationScore = 0;
+                    double utilizationScore;
                     if (warehouse.getCapacity() != null && warehouse.getCapacity() > 0 && warehouse.getCurrentUtilization() != null) {
                         double utilization = (double) warehouse.getCurrentUtilization() / warehouse.getCapacity();
                         utilizationScore = (1 - utilization) * 50;
                     } else {
                         utilizationScore = 50; // Default to max score if unknown
                     }
-                    
+
                     double score = 100 + utilizationScore;
-                    
+
                     if (score > bestScore) {
                         bestScore = score;
                         bestWarehouse = warehouse;
@@ -92,15 +101,21 @@ public class OrderRouterAgent {
                 assignedEvent.put("warehouseId", bestWarehouse.getId());
                 assignedEvent.put("warehouseCode", bestWarehouse.getWarehouseCode());
                 assignedEvent.put("assignedAt", System.currentTimeMillis());
-                
+
                 kafkaTemplate.send("warehouse-assigned", orderId, assignedEvent);
                 log.info("Assigned order {} to warehouse {}", orderId, bestWarehouse.getId());
+                agentRuntime.report(AGENT_KEY, tenantId, null, "EVENT", "SUCCESS", rawItems.size(), 1,
+                        "Order " + orderNumber + " routed to " + bestWarehouse.getWarehouseCode(), startedAt);
             } else {
                 publishRoutingFailed(orderId, tenantId);
+                agentRuntime.report(AGENT_KEY, tenantId, null, "EVENT", "SUCCESS", rawItems.size(), 1,
+                        "Order " + orderNumber + ": no warehouse can fulfil every item, routing failed", startedAt);
             }
 
         } catch (Exception e) {
             log.error("Error processing order routing", e);
+            agentRuntime.report(AGENT_KEY, tenantId, null, "EVENT", "FAILED", rawItems.size(), 0,
+                    "Order " + orderNumber + ": " + e.getMessage(), startedAt);
         }
     }
 

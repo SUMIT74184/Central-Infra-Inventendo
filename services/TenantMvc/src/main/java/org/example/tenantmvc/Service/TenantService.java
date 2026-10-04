@@ -6,9 +6,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.example.tenantmvc.Dto.TenantDto;
 import org.example.tenantmvc.Entity.Tenant;
 import org.example.tenantmvc.Exception.DuplicateTenantException;
+import org.example.tenantmvc.Exception.PlanLimitExceededException;
 import org.example.tenantmvc.Exception.TenantNotFoundException;
 import org.example.tenantmvc.Repository.TenantRepository;
 import org.example.tenantmvc.Entity.Organization;
+import org.example.tenantmvc.Entity.PlatformSettings;
 import org.example.tenantmvc.Repository.OrganizationRepository;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
@@ -27,11 +29,16 @@ public class TenantService {
     private final TenantRepository tenantRepository;
     private final OrganizationRepository organizationRepository;
     private final KafkaTemplate<String,String>kafkaTemplate;
+    private final PlatformService platformService;
     private static final String Tenant_TOPIC = "tenant-events";
 
     @Transactional
     public Map<String, String> registerOrganization(String name, String contactEmail) {
         log.info("Registering organization: {} for email: {}", name, contactEmail);
+        PlatformSettings settings = platformService.getSettings();
+        if (!settings.isAllowSignups()) {
+            throw new SecurityException("New organization sign-ups are currently closed. Contact " + settings.getSupportEmail() + ".");
+        }
 
         // 1. Clean and slugify organization name
         String slug = name.toLowerCase().replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", "");
@@ -65,14 +72,17 @@ public class TenantService {
                 .tenantName(name + " Default Warehouse")
                 .contactEmail(contactEmail)
                 .status(Tenant.TenantStatus.ACTIVE)
-                .subscriptionTier(Tenant.SubscriptionTier.BASIC)
-                .maxUsers(10)
-                .maxStorageGb(100)
-                .apiRateLimit(1000)
+                .subscriptionTier(settings.getDefaultTier())
                 .isTrial(false)
                 .databaseSchema("tenant_" + tenantCode)
                 .subscriptionStartDate(LocalDateTime.now())
                 .build();
+        // A paid default plan with a trial period starts as a trial that later drops to Free
+        if (settings.getTrialDays() > 0 && PlanCatalog.of(settings.getDefaultTier()).monthlyPrice() > 0) {
+            tenant.setIsTrial(true);
+            tenant.setSubscriptionEndDate(LocalDateTime.now().plusDays(settings.getTrialDays()));
+        }
+        PlanCatalog.applyLimits(tenant);
         tenantRepository.save(tenant);
         log.info("Default tenant created: {}", tenantCode);
 
@@ -90,17 +100,33 @@ public class TenantService {
         if (orgCode == null || orgCode.isEmpty()) {
             orgCode = "system";
         }
-        return createTenant(tenantDto, orgCode);
+        return createTenant(tenantDto, orgCode, false);
     }
 
     @Transactional
     @CacheEvict(value = "tenants", allEntries = true)
-    public TenantDto createTenant(TenantDto tenantDto, String orgCode) {
+    public TenantDto createTenant(TenantDto tenantDto, String orgCode, boolean callerIsSuperAdmin) {
         String activeOrgCode = orgCode;
         if (activeOrgCode == null || activeOrgCode.trim().isEmpty() || "null".equalsIgnoreCase(activeOrgCode)) {
             activeOrgCode = "system";
         }
         log.info("Creating tenant with name: {} for org: {}", tenantDto.getTenantName(), activeOrgCode);
+
+        // The plan belongs to the organization: a new tenant inherits the org's tier and counts
+        // against the org's tenant limit. Only a super admin may provision an explicit tier.
+        List<Tenant> orgTenants = activeTenantsOf(activeOrgCode);
+        if (callerIsSuperAdmin && tenantDto.getSubscriptionTier() != null) {
+            log.info("Super admin provisioning tenant with explicit tier {}", tenantDto.getSubscriptionTier());
+        } else {
+            Tenant.SubscriptionTier orgTier = orgTenants.isEmpty() ? Tenant.SubscriptionTier.BASIC : orgTierOf(orgTenants);
+            PlanCatalog.Plan plan = PlanCatalog.of(orgTier);
+            if (plan.maxTenants() != PlanCatalog.UNLIMITED && orgTenants.size() >= plan.maxTenants()) {
+                throw new PlanLimitExceededException(String.format(
+                        "Your %s plan allows %d tenant%s and your organization already has %d. Upgrade your plan to add more.",
+                        plan.name(), plan.maxTenants(), plan.maxTenants() == 1 ? "" : "s", orgTenants.size()));
+            }
+            tenantDto.setSubscriptionTier(orgTier);
+        }
 
         // Clean and slugify the tenant name
         String tenantSlug = tenantDto.getTenantName().toLowerCase().replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", "");
@@ -195,9 +221,7 @@ public class TenantService {
         tenant.setContactEmail(tenantDTO.getContactEmail());
         tenant.setContactPhone(tenantDTO.getContactPhone());
         tenant.setAddress(tenantDTO.getAddress());
-        tenant.setMaxUsers(tenantDTO.getMaxUsers());
-        tenant.setMaxStorageGb(tenantDTO.getMaxStorageGb());
-        tenant.setApiRateLimit(tenantDTO.getApiRateLimit());
+        // Limits are not editable here: they follow the subscription tier (see changeSubscription)
         tenant.setMetadata(tenantDTO.getMetadata());
 
         Tenant updatedTenant = tenantRepository.save(tenant);
@@ -211,7 +235,7 @@ public class TenantService {
 
     @Transactional
     @CacheEvict(value = "tenants", key = "#tenantCode")
-    public void updateTenantStatus(String tenantCode, Tenant.TenantStatus status){
+    public void updateTenantStatus(String tenantCode, Tenant.TenantStatus status, String actor){
         log.info("Updating tenant status for code: {} to {}", tenantCode, status);
 
         Tenant tenant = tenantRepository.findByTenantCode(tenantCode)
@@ -221,6 +245,7 @@ public class TenantService {
         tenantRepository.save(tenant);
 
         publishTenantEvent("TENANT_STATUS_CHANGED", tenant);
+        platformService.record(actor, "TENANT_STATUS_CHANGED", tenantCode, "Status set to " + status);
         log.info("Tenant status updated successfully: {}", tenantCode);
 
 
@@ -270,6 +295,9 @@ public class TenantService {
         dto.setMaxUsers(tenant.getMaxUsers());
         dto.setMaxStorageGb(tenant.getMaxStorageGb());
         dto.setApiRateLimit(tenant.getApiRateLimit());
+        dto.setMaxWarehouses(tenant.getMaxWarehouses());
+        dto.setMaxSkus(tenant.getMaxSkus());
+        dto.setPlan(PlanCatalog.of(tenant.getSubscriptionTier()));
         dto.setCreatedAt(tenant.getCreatedAt());
         dto.setUpdatedAt(tenant.getUpdatedAt());
         dto.setSubscriptionStartDate(tenant.getSubscriptionStartDate());
@@ -293,9 +321,7 @@ public class TenantService {
         tenant.setAddress(dto.getAddress());
         tenant.setStatus(dto.getStatus() != null ? dto.getStatus() : Tenant.TenantStatus.ACTIVE);
         tenant.setSubscriptionTier(dto.getSubscriptionTier() != null ? dto.getSubscriptionTier() : Tenant.SubscriptionTier.BASIC);
-        tenant.setMaxUsers(dto.getMaxUsers() != null ? dto.getMaxUsers() : 10);
-        tenant.setMaxStorageGb(dto.getMaxStorageGb() != null ? dto.getMaxStorageGb() : 100);
-        tenant.setApiRateLimit(dto.getApiRateLimit() != null ? dto.getApiRateLimit() : 1000);
+        PlanCatalog.applyLimits(tenant);
         tenant.setIsTrial(dto.getIsTrial() != null ? dto.getIsTrial() : false);
         tenant.setMetadata(dto.getMetadata());
 
@@ -304,187 +330,287 @@ public class TenantService {
     }
 
 
-    public void upgradeTenantSubscription(String tenantCode, Tenant.SubscriptionTier tier) {
-
+    public List<PlanCatalog.Plan> getPlans() {
+        return PlanCatalog.all();
     }
 
+    /**
+     * Changes the plan of the whole organization the tenant belongs to and re-applies
+     * the plan limits to every tenant of that organization.
+     * Allowed for a SUPER_ADMIN, or a TENANT_ADMIN of the tenant's own organization.
+     */
+    @Transactional
+    @CacheEvict(value = "tenants", allEntries = true)
+    public TenantDto changeSubscription(String tenantCode, Tenant.SubscriptionTier tier, String callerOrgCode, String callerRoles, String actor) {
+        Tenant target = tenantRepository.findByTenantCode(tenantCode)
+                .orElseThrow(() -> new TenantNotFoundException("Tenant not found with code: " + tenantCode));
+
+        boolean superAdmin = hasRole(callerRoles, "SUPER_ADMIN");
+        boolean orgAdmin = hasRole(callerRoles, "TENANT_ADMIN")
+                && callerOrgCode != null && callerOrgCode.equals(target.getOrgCode());
+        if (!superAdmin && !orgAdmin) {
+            throw new SecurityException("Only an admin of this organization can change its subscription plan");
+        }
+
+        PlanCatalog.Plan plan = PlanCatalog.of(tier);
+        List<Tenant> orgTenants = tenantRepository.findByOrgCode(target.getOrgCode());
+        long activeTenants = orgTenants.stream().filter(t -> t.getStatus() != Tenant.TenantStatus.INACTIVE).count();
+        if (plan.maxTenants() != PlanCatalog.UNLIMITED && activeTenants > plan.maxTenants()) {
+            throw new PlanLimitExceededException(String.format(
+                    "Your organization has %d active tenants but the %s plan allows %d. Deactivate tenants before switching.",
+                    activeTenants, plan.name(), plan.maxTenants()));
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        for (Tenant t : orgTenants) {
+            t.setSubscriptionTier(plan.tier());
+            PlanCatalog.applyLimits(t);
+            t.setIsTrial(false);
+            t.setSubscriptionStartDate(now);
+            t.setSubscriptionEndDate(null);
+        }
+        tenantRepository.saveAll(orgTenants);
+        orgTenants.forEach(t -> publishTenantEvent("TENANT_SUBSCRIPTION_CHANGED", t));
+        platformService.record(actor, "SUBSCRIPTION_CHANGED", target.getOrgCode(),
+                "Organization moved to " + plan.name() + " (" + orgTenants.size() + " tenant(s))");
+
+        log.info("Organization {} moved to plan {} ({} tenants)", target.getOrgCode(), plan.name(), orgTenants.size());
+        return mapToDto(target);
+    }
+
+    /** Re-applies plan limits to every tenant whose stored limits drifted from its tier. */
+    @Transactional
+    @CacheEvict(value = "tenants", allEntries = true)
+    public int reconcilePlanLimits() {
+        List<Tenant> drifted = tenantRepository.findAll().stream()
+                .filter(t -> !PlanCatalog.limitsMatch(t))
+                .toList();
+        drifted.forEach(PlanCatalog::applyLimits);
+        tenantRepository.saveAll(drifted);
+        return drifted.size();
+    }
+
+    private List<Tenant> activeTenantsOf(String orgCode) {
+        return tenantRepository.findByOrgCode(orgCode).stream()
+                .filter(t -> t.getStatus() != Tenant.TenantStatus.INACTIVE)
+                .toList();
+    }
+
+    /** The organization's tier is the highest tier held by any of its tenants. */
+    private Tenant.SubscriptionTier orgTierOf(List<Tenant> orgTenants) {
+        return orgTenants.stream()
+                .map(t -> PlanCatalog.of(t.getSubscriptionTier()).tier())
+                .max(Comparator.naturalOrder())
+                .orElse(Tenant.SubscriptionTier.BASIC);
+    }
+
+    private static boolean hasRole(String roles, String role) {
+        if (roles == null) return false;
+        return Arrays.stream(roles.split(","))
+                .map(String::trim)
+                .anyMatch(r -> r.equals(role) || r.equals("ROLE_" + role));
+    }
+
+    public static boolean isSuperAdmin(String roles) {
+        return hasRole(roles, "SUPER_ADMIN");
+    }
+
+    // ---------------------------------------------------------------------------------
+    // Platform analytics (super admin). Everything is derived from tenant/org records.
+    // Historical MRR assumes each tenant held its current tier since creation, and a
+    // non-active tenant stopped paying at its last update — the tables keep no tier history.
+    // ---------------------------------------------------------------------------------
+
     @Transactional(readOnly = true)
-    public Map<String, Object> getPlatformAnalytics() {
-        log.info("Computing platform analytics");
+    public Map<String, Object> getPlatformAnalytics(int days) {
+        log.info("Computing platform analytics for the last {} days", days);
         List<Tenant> tenants = tenantRepository.findAll();
+        List<Organization> organizations = organizationRepository.findAll();
 
-        long totalTenants = tenants.size();
-        long activeTenants = tenants.stream().filter(t -> t.getStatus() == Tenant.TenantStatus.ACTIVE).count();
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime periodStart = now.minusDays(days);
+        LocalDateTime previousStart = periodStart.minusDays(days);
 
-        // Calculate dynamic MRR: Basic=$199, Standard=$499, Premium=$999, Enterprise=$2999
-        double mrr = 0;
-        int enterpriseCount = 0;
-        int premiumCount = 0;
-        int standardCount = 0;
-        int basicCount = 0;
+        List<Tenant> active = tenants.stream().filter(t -> t.getStatus() == Tenant.TenantStatus.ACTIVE).toList();
+        // The plan is billed once per organization, at the org's tier
+        double mrr = orgMrr(active);
+        double mrrBefore = mrrAt(tenants, periodStart);
+        long activeBefore = activeAt(tenants, periodStart);
+        Map<String, List<Tenant>> activeByOrg = active.stream().collect(Collectors.groupingBy(Tenant::getOrgCode));
+        long activeOrgs = activeByOrg.size();
+        long payingOrgs = activeByOrg.values().stream().filter(g -> PlanCatalog.of(orgTierOf(g)).monthlyPrice() > 0).count();
+        long activeOrgsBefore = tenants.stream().filter(t -> wasActiveAt(t, periodStart)).map(Tenant::getOrgCode).distinct().count();
+        double arpu = activeOrgs == 0 ? 0 : mrr / activeOrgs;
+        double arpuBefore = activeOrgsBefore == 0 ? 0 : mrrBefore / activeOrgsBefore;
 
-        int totalSeats = 0;
-        int totalStorage = 0;
+        long newTenants = countBetween(tenants, Tenant::getCreatedAt, periodStart, now);
+        long churned = countChurnedBetween(tenants, periodStart, now);
+        long previousChurned = countChurnedBetween(tenants, previousStart, periodStart);
+        long previousBase = activeAt(tenants, previousStart);
+        double churnRate = activeBefore == 0 ? 0 : churned * 100.0 / activeBefore;
+        double previousChurnRate = previousBase == 0 ? 0 : previousChurned * 100.0 / previousBase;
 
-        for (Tenant t : tenants) {
-            if (t.getStatus() == Tenant.TenantStatus.ACTIVE) {
-                int seats = t.getMaxUsers() != null ? t.getMaxUsers() : 0;
-                int storage = t.getMaxStorageGb() != null ? t.getMaxStorageGb() : 0;
-                totalSeats += seats;
-                totalStorage += storage;
+        long newOrgs = organizations.stream()
+                .filter(o -> o.getCreatedAt() != null && !o.getCreatedAt().isBefore(periodStart)).count();
 
-                Tenant.SubscriptionTier tier = t.getSubscriptionTier();
-                if (tier == null) tier = Tenant.SubscriptionTier.BASIC;
-
-                switch (tier) {
-                    case ENTERPRISE:
-                        mrr += 2999;
-                        enterpriseCount++;
-                        break;
-                    case PREMIUM:
-                        mrr += 999;
-                        premiumCount++;
-                        break;
-                    case STANDARD:
-                        mrr += 499;
-                        standardCount++;
-                        break;
-                    case BASIC:
-                    default:
-                        mrr += 199;
-                        basicCount++;
-                        break;
-                }
-            }
-        }
-
-        // KPIs list
         List<Map<String, Object>> kpis = new ArrayList<>();
-        kpis.add(createKpi("Total Revenue (MRR)", "$" + String.format("%,.0f", mrr), "+8.4%", "up", "DollarSign"));
-        kpis.add(createKpi("Active Tenants", String.valueOf(activeTenants), "+" + (activeTenants > 0 ? "1" : "0"), "up", "Building2"));
-        kpis.add(createKpi("Total Allocated Seats", String.format("%,d", totalSeats), "+2.8K", "up", "Users"));
-        kpis.add(createKpi("Allocated Storage (GB)", String.format("%,d", totalStorage) + " GB", "+12%", "up", "HardDrive"));
-        kpis.add(createKpi("Avg Fulfillment", "4.2 hrs", "-18min", "up", "Activity"));
-        kpis.add(createKpi("Churn Rate", "1.2%", "-0.3%", "up", "TrendingUp"));
+        kpis.add(kpi("Monthly Recurring Revenue", money(mrr), pctChange(mrrBefore, mrr), direction(mrr - mrrBefore), mrr >= mrrBefore, "DollarSign"));
+        kpis.add(kpi("Active Tenants", String.valueOf(active.size()), signed(active.size() - activeBefore), direction(active.size() - activeBefore), active.size() >= activeBefore, "Building2"));
+        kpis.add(kpi("Organizations", String.valueOf(organizations.size()), "+" + newOrgs + " new", direction(newOrgs), true, "Globe"));
+        kpis.add(kpi("Paying Organizations", String.valueOf(payingOrgs), activeOrgs == 0 ? "0%" : Math.round(payingOrgs * 100.0 / activeOrgs) + "% of active", "flat", true, "Users"));
+        kpis.add(kpi("ARPU (per org)", money(arpu), pctChange(arpuBefore, arpu), direction(arpu - arpuBefore), arpu >= arpuBefore, "TrendingUp"));
+        kpis.add(kpi("Churn Rate", String.format("%.1f%%", churnRate), String.format("%+.1f pp", churnRate - previousChurnRate), direction(churnRate - previousChurnRate), churnRate <= previousChurnRate, "Activity"));
 
-        // Historical revenue data (simulated/computed based on current database status)
-        List<Map<String, Object>> revenueData = new ArrayList<>();
-        String[] months = {"Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar"};
-        double startRev = mrr * 0.7;
-        double step = (mrr - startRev) / (months.length - 1);
-        int startUsers = (int) (totalSeats * 0.7);
-        int userStep = (totalSeats - startUsers) / (months.length - 1);
-
-        for (int i = 0; i < months.length; i++) {
-            Map<String, Object> point = new HashMap<>();
-            point.put("month", months[i]);
-            point.put("revenue", Math.round(startRev + i * step));
-            point.put("users", startUsers + i * userStep);
-            revenueData.add(point);
+        // Trend: daily buckets up to a month, weekly up to ~4 months, monthly beyond
+        List<Map<String, Object>> revenueTrend = new ArrayList<>();
+        int stepDays = days <= 31 ? 1 : days <= 120 ? 7 : 30;
+        java.time.format.DateTimeFormatter fmt = java.time.format.DateTimeFormatter.ofPattern(stepDays == 30 ? "MMM yy" : "MMM d", Locale.ENGLISH);
+        for (LocalDateTime bucketStart = periodStart; bucketStart.isBefore(now); bucketStart = bucketStart.plusDays(stepDays)) {
+            LocalDateTime bucketEnd = bucketStart.plusDays(stepDays).isAfter(now) ? now : bucketStart.plusDays(stepDays);
+            Map<String, Object> point = new LinkedHashMap<>();
+            point.put("label", bucketEnd.format(fmt));
+            point.put("revenue", Math.round(mrrAt(tenants, bucketEnd)));
+            point.put("tenants", activeAt(tenants, bucketEnd));
+            point.put("newTenants", countBetween(tenants, Tenant::getCreatedAt, bucketStart, bucketEnd));
+            revenueTrend.add(point);
         }
 
-        // Tenant distribution
-        List<Map<String, Object>> tenantDistribution = new ArrayList<>();
-        tenantDistribution.add(createDistributionPoint("Enterprise", enterpriseCount, "hsl(212, 100%, 47%)"));
-        tenantDistribution.add(createDistributionPoint("Premium", premiumCount, "hsl(212, 80%, 60%)"));
-        tenantDistribution.add(createDistributionPoint("Standard", standardCount, "hsl(212, 60%, 72%)"));
-        tenantDistribution.add(createDistributionPoint("Basic", basicCount, "hsl(212, 40%, 82%)"));
-
-        // Order Volume (dynamic daily simulation based on active tenants)
-        List<Map<String, Object>> orderVolumeData = new ArrayList<>();
-        String[] days = {"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"};
-        int baseOrders = (int) (activeTenants * 15 + 10);
-        int[] dayMultipliers = {4, 5, 4, 6, 5, 3, 2}; // patterns
-        for (int i = 0; i < days.length; i++) {
-            Map<String, Object> orderDay = new HashMap<>();
-            orderDay.put("day", days[i]);
-            int orders = baseOrders * dayMultipliers[i];
-            orderDay.put("orders", orders);
-            orderDay.put("fulfilled", (int) (orders * 0.95));
-            orderVolumeData.add(orderDay);
+        List<Map<String, Object>> planDistribution = new ArrayList<>();
+        for (PlanCatalog.Plan plan : PlanCatalog.all()) {
+            List<Tenant> onPlan = active.stream().filter(t -> PlanCatalog.of(t.getSubscriptionTier()).tier() == plan.tier()).toList();
+            Map<String, Object> point = new LinkedHashMap<>();
+            point.put("tier", plan.tier());
+            point.put("name", plan.name());
+            point.put("value", onPlan.size());
+            point.put("mrr", activeByOrg.values().stream()
+                    .filter(g -> orgTierOf(g) == plan.tier())
+                    .count() * plan.monthlyPrice());
+            planDistribution.add(point);
         }
 
-        // Warehouse utilization (dynamic based on active tenants or default warehouses)
-        List<Map<String, Object>> warehouseUtilization = new ArrayList<>();
-        warehouseUtilization.add(createWarehousePoint("WH-East", 85, 12400));
-        warehouseUtilization.add(createWarehousePoint("WH-Central", 62, 8900));
-        warehouseUtilization.add(createWarehousePoint("WH-West", 91, 15200));
-        warehouseUtilization.add(createWarehousePoint("WH-South", 45, 6300));
-        warehouseUtilization.add(createWarehousePoint("WH-EU", 73, 9800));
-        warehouseUtilization.add(createWarehousePoint("WH-APAC", 58, 7600));
+        List<Map<String, Object>> statusBreakdown = new ArrayList<>();
+        for (Tenant.TenantStatus status : Tenant.TenantStatus.values()) {
+            Map<String, Object> point = new LinkedHashMap<>();
+            point.put("status", status);
+            point.put("value", tenants.stream().filter(t -> t.getStatus() == status).count());
+            statusBreakdown.add(point);
+        }
 
-        // API Response Latency
-        List<Map<String, Object>> apiLatencyData = new ArrayList<>();
-        apiLatencyData.add(createLatencyPoint("00:00", 18, 42, 120));
-        apiLatencyData.add(createLatencyPoint("04:00", 15, 38, 95));
-        apiLatencyData.add(createLatencyPoint("08:00", 22, 55, 180));
-        apiLatencyData.add(createLatencyPoint("12:00", 28, 68, 210));
-        apiLatencyData.add(createLatencyPoint("16:00", 25, 60, 190));
-        apiLatencyData.add(createLatencyPoint("20:00", 20, 48, 150));
-        apiLatencyData.add(createLatencyPoint("23:59", 16, 40, 110));
+        Map<String, String> orgNames = organizations.stream()
+                .collect(Collectors.toMap(Organization::getOrgCode, Organization::getName, (a, b) -> a));
+        List<Map<String, Object>> topOrganizations = active.stream()
+                .collect(Collectors.groupingBy(Tenant::getOrgCode))
+                .entrySet().stream()
+                .map(e -> {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("orgCode", e.getKey());
+                    row.put("name", orgNames.getOrDefault(e.getKey(), e.getKey()));
+                    row.put("tenants", e.getValue().size());
+                    row.put("plan", PlanCatalog.of(orgTierOf(e.getValue())).name());
+                    row.put("mrr", (double) PlanCatalog.of(orgTierOf(e.getValue())).monthlyPrice());
+                    return row;
+                })
+                .sorted(Comparator.comparingDouble((Map<String, Object> r) -> (Double) r.get("mrr")).reversed()
+                        .thenComparing(r -> -((Integer) r.get("tenants"))))
+                .limit(8)
+                .toList();
 
-        // Region distribution
-        List<Map<String, Object>> regionData = new ArrayList<>();
-        regionData.add(createRegionPoint("North America", (int) (activeTenants * 0.5), "$" + String.format("%,.0f", mrr * 0.5), "+12%"));
-        regionData.add(createRegionPoint("Europe", (int) (activeTenants * 0.3), "$" + String.format("%,.0f", mrr * 0.3), "+18%"));
-        regionData.add(createRegionPoint("Asia Pacific", (int) (activeTenants * 0.15), "$" + String.format("%,.0f", mrr * 0.15), "+32%"));
-        regionData.add(createRegionPoint("Latin America", (int) (activeTenants * 0.05), "$" + String.format("%,.0f", mrr * 0.05), "+24%"));
+        List<Map<String, Object>> recentSignups = tenants.stream()
+                .filter(t -> t.getCreatedAt() != null)
+                .sorted(Comparator.comparing(Tenant::getCreatedAt).reversed())
+                .limit(6)
+                .map(t -> {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("tenantCode", t.getTenantCode());
+                    row.put("tenantName", t.getTenantName());
+                    row.put("orgCode", t.getOrgCode());
+                    row.put("plan", PlanCatalog.of(t.getSubscriptionTier()).name());
+                    row.put("status", t.getStatus());
+                    row.put("createdAt", t.getCreatedAt().toString());
+                    return row;
+                })
+                .toList();
 
-        // Build main response map
-        Map<String, Object> response = new HashMap<>();
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("periodDays", days);
+        response.put("generatedAt", now.toString());
         response.put("kpis", kpis);
-        response.put("revenueData", revenueData);
-        response.put("tenantDistribution", tenantDistribution);
-        response.put("orderVolumeData", orderVolumeData);
-        response.put("warehouseUtilization", warehouseUtilization);
-        response.put("apiLatencyData", apiLatencyData);
-        response.put("regionData", regionData);
-
+        response.put("revenueTrend", revenueTrend);
+        response.put("planDistribution", planDistribution);
+        response.put("statusBreakdown", statusBreakdown);
+        response.put("topOrganizations", topOrganizations);
+        response.put("recentSignups", recentSignups);
         return response;
     }
 
-    private Map<String, Object> createKpi(String label, String value, String change, String trend, String icon) {
-        Map<String, Object> map = new HashMap<>();
+    private double priceOf(Tenant tenant) {
+        return PlanCatalog.of(tenant.getSubscriptionTier()).monthlyPrice();
+    }
+
+    private boolean wasActiveAt(Tenant t, LocalDateTime at) {
+        if (t.getCreatedAt() == null || t.getCreatedAt().isAfter(at)) return false;
+        return t.getStatus() == Tenant.TenantStatus.ACTIVE
+                || (t.getUpdatedAt() != null && t.getUpdatedAt().isAfter(at));
+    }
+
+    private double mrrAt(List<Tenant> tenants, LocalDateTime at) {
+        return orgMrr(tenants.stream().filter(t -> wasActiveAt(t, at)).toList());
+    }
+
+    /** Sum of plan prices, charged once per organization at the highest tier among its given tenants. */
+    private double orgMrr(List<Tenant> tenants) {
+        return tenants.stream()
+                .collect(Collectors.groupingBy(Tenant::getOrgCode))
+                .values().stream()
+                .mapToDouble(group -> PlanCatalog.of(orgTierOf(group)).monthlyPrice())
+                .sum();
+    }
+
+    private long activeAt(List<Tenant> tenants, LocalDateTime at) {
+        return tenants.stream().filter(t -> wasActiveAt(t, at)).count();
+    }
+
+    private long countBetween(List<Tenant> tenants, java.util.function.Function<Tenant, LocalDateTime> date,
+                              LocalDateTime from, LocalDateTime to) {
+        return tenants.stream()
+                .map(date)
+                .filter(d -> d != null && !d.isBefore(from) && d.isBefore(to))
+                .count();
+    }
+
+    private long countChurnedBetween(List<Tenant> tenants, LocalDateTime from, LocalDateTime to) {
+        return tenants.stream()
+                .filter(t -> t.getStatus() != Tenant.TenantStatus.ACTIVE)
+                .filter(t -> t.getUpdatedAt() != null && !t.getUpdatedAt().isBefore(from) && t.getUpdatedAt().isBefore(to))
+                .count();
+    }
+
+    private Map<String, Object> kpi(String label, String value, String change, String direction, boolean good, String icon) {
+        Map<String, Object> map = new LinkedHashMap<>();
         map.put("label", label);
         map.put("value", value);
         map.put("change", change);
-        map.put("trend", trend);
+        map.put("direction", direction);
+        map.put("good", good);
         map.put("icon", icon);
         return map;
     }
 
-    private Map<String, Object> createDistributionPoint(String name, int value, String color) {
-        Map<String, Object> map = new HashMap<>();
-        map.put("name", name);
-        map.put("value", value);
-        map.put("color", color);
-        return map;
+    private static String money(double amount) {
+        return "$" + String.format("%,.0f", amount);
     }
 
-    private Map<String, Object> createWarehousePoint(String name, int utilization, int items) {
-        Map<String, Object> map = new HashMap<>();
-        map.put("name", name);
-        map.put("utilization", utilization);
-        map.put("items", items);
-        return map;
+    private static String pctChange(double before, double after) {
+        if (before == 0) return after == 0 ? "0%" : "new";
+        return String.format("%+.1f%%", (after - before) * 100.0 / before);
     }
 
-    private Map<String, Object> createLatencyPoint(String time, int p50, int p95, int p99) {
-        Map<String, Object> map = new HashMap<>();
-        map.put("time", time);
-        map.put("p50", p50);
-        map.put("p95", p95);
-        map.put("p99", p99);
-        return map;
+    private static String signed(long delta) {
+        return (delta >= 0 ? "+" : "") + delta;
     }
 
-    private Map<String, Object> createRegionPoint(String region, int tenants, String revenue, String growth) {
-        Map<String, Object> map = new HashMap<>();
-        map.put("region", region);
-        map.put("tenants", tenants);
-        map.put("revenue", revenue);
-        map.put("growth", growth);
-        return map;
+    private static String direction(double delta) {
+        return delta > 0 ? "up" : delta < 0 ? "down" : "flat";
     }
 
     @Transactional(readOnly = true)
@@ -501,24 +627,15 @@ public class TenantService {
 
         for (Tenant t : tenants) {
             if (t.getStatus() == Tenant.TenantStatus.ACTIVE) {
-                int seats = t.getMaxUsers() != null ? t.getMaxUsers() : 0;
-                int storage = t.getMaxStorageGb() != null ? t.getMaxStorageGb() : 0;
+                // Unlimited (-1) allocations are not summed
+                int seats = t.getMaxUsers() != null ? Math.max(0, t.getMaxUsers()) : 0;
+                int storage = t.getMaxStorageGb() != null ? Math.max(0, t.getMaxStorageGb()) : 0;
                 totalSeats += seats;
                 totalStorage += storage;
-
-                Tenant.SubscriptionTier tier = t.getSubscriptionTier();
-                if (tier == null) tier = Tenant.SubscriptionTier.BASIC;
-
-                switch (tier) {
-                    case ENTERPRISE: mrr += 2999; break;
-                    case PREMIUM: mrr += 999; break;
-                    case STANDARD: mrr += 499; break;
-                    case BASIC:
-                    default: mrr += 199; break;
-                }
             }
         }
 
+        mrr = orgMrr(tenants.stream().filter(t -> t.getStatus() == Tenant.TenantStatus.ACTIVE).toList());
         double arr = mrr * 12;
         double arpu = activeTenants > 0 ? mrr / activeTenants : 0;
 
@@ -570,15 +687,7 @@ public class TenantService {
                 point.put("skus", (t.getMaxStorageGb() != null ? t.getMaxStorageGb() : 10) * 8);
                 point.put("orders", (t.getMaxUsers() != null ? t.getMaxUsers() : 10) * 42);
                 
-                double tenantMRR = 199;
-                if (t.getSubscriptionTier() != null) {
-                    switch (t.getSubscriptionTier()) {
-                        case ENTERPRISE: tenantMRR = 2999; break;
-                        case PREMIUM: tenantMRR = 999; break;
-                        case STANDARD: tenantMRR = 499; break;
-                        case BASIC: default: tenantMRR = 199; break;
-                    }
-                }
+                double tenantMRR = priceOf(t);
                 point.put("mrr", "$" + String.format("%,.0f", tenantMRR));
                 point.put("status", t.getSubscriptionTier() != null ? t.getSubscriptionTier().toString() : "BASIC");
                 point.put("health", 95 + (t.getId() % 5));

@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { useAuthStore } from '../stores/authStore';
+import { useApiQuotaStore } from '../stores/apiQuotaStore';
 
 const apiClient = axios.create({
   baseURL: 'http://localhost:8000',
@@ -31,6 +32,26 @@ apiClient.interceptors.request.use(
     return config;
   },
   (error) => {
+    return Promise.reject(error);
+  }
+);
+
+// Track the tenant's daily API quota reported by the gateway on every metered response
+const recordQuota = (headers: any) => {
+  const used = headers?.['x-ratelimit-used'];
+  const limit = headers?.['x-ratelimit-limit'];
+  if (used !== undefined && limit !== undefined) {
+    useApiQuotaStore.getState().setQuota(Number(used), Number(limit));
+  }
+};
+
+apiClient.interceptors.response.use(
+  (response) => {
+    recordQuota(response.headers);
+    return response;
+  },
+  (error) => {
+    recordQuota(error.response?.headers);
     return Promise.reject(error);
   }
 );

@@ -16,6 +16,8 @@ public interface WarehouseRepository extends JpaRepository<Warehouse,Long> {
 
     List<Warehouse>findByTenantId(String tenantId);
 
+    long countByTenantId(String tenantId);
+
     List<Warehouse> findByTenantIdAndActive(String tenantId,Boolean active);
 
     List<Warehouse> findByTenantIdAndStatus(String tenantId,String status);

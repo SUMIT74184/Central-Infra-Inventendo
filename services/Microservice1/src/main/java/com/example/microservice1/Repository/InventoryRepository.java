@@ -20,6 +20,11 @@ public interface InventoryRepository extends JpaRepository<Inventory,Long> {
 
     Optional<Inventory>findBySkuAndTenantId(String sku, String tenantId);
 
+    boolean existsBySkuAndTenantId(String sku, String tenantId);
+
+    @Query("SELECT COUNT(DISTINCT i.sku) FROM Inventory i WHERE i.tenantId = :tenantId")
+    long countDistinctSkusByTenantId(@Param("tenantId") String tenantId);
+
     org.springframework.data.domain.Page<Inventory> findByTenantId(String tenantId, org.springframework.data.domain.Pageable pageable);
 
     org.springframework.data.domain.Page<Inventory> findByWarehouseIdAndTenantId(String warehouseId, String tenantId, org.springframework.data.domain.Pageable pageable);

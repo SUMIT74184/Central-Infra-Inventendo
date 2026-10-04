@@ -35,12 +35,94 @@ public class AuthService {
     private final RedisTemplate<String, String> redisTemplate;
     private final KafkaTemplate<String, String> kafkaTemplate;
     private final UserDetailsServiceImpl userDetailsService;
+    private final TenantPlanClient tenantPlanClient;
+
+    /** Enforces the platform password policy set in System Settings. */
+    private void enforcePasswordPolicy(String password) {
+        if (password == null) return;
+        TenantPlanClient.PasswordPolicy policy = tenantPlanClient.passwordPolicy();
+        if (password.length() < policy.minLength()) {
+            throw new IllegalArgumentException("Password must be at least " + policy.minLength() + " characters");
+        }
+        if (policy.requireComplexity() && !(password.matches(".*[A-Z].*") && password.matches(".*[a-z].*")
+                && password.matches(".*\\d.*") && password.matches(".*[^A-Za-z0-9].*"))) {
+            throw new IllegalArgumentException("Password must contain upper- and lower-case letters, a number and a symbol");
+        }
+    }
+
+    public List<User> getAllUsers() {
+        return userRepository.findAll();
+    }
+
+    public Map<String, Object> getPlatformUserStats() {
+        List<User> users = userRepository.findAll();
+        java.time.LocalDateTime now = java.time.LocalDateTime.now();
+
+        Map<String, Long> byRole = new TreeMap<>();
+        users.forEach(u -> u.getRoles().forEach(r -> byRole.merge(r.name(), 1L, Long::sum)));
+
+        Map<String, Long> byProvider = new TreeMap<>();
+        users.forEach(u -> byProvider.merge(String.valueOf(u.getProvider()), 1L, Long::sum));
+
+        List<Map<String, Object>> signups = new ArrayList<>();
+        for (int i = 29; i >= 0; i--) {
+            java.time.LocalDate day = now.toLocalDate().minusDays(i);
+            long count = users.stream().filter(u -> u.getCreatedAt() != null && u.getCreatedAt().toLocalDate().equals(day)).count();
+            Map<String, Object> point = new LinkedHashMap<>();
+            point.put("date", day.toString());
+            point.put("signups", count);
+            signups.add(point);
+        }
+
+        List<Map<String, Object>> admins = users.stream()
+                .filter(u -> u.getRoles().contains(Role.SUPER_ADMIN) || u.getRoles().contains(Role.TENANT_ADMIN))
+                .sorted(Comparator.comparing(User::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder())))
+                .map(u -> {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("name", (u.getFirstName() + " " + u.getLastName()).trim());
+                    row.put("email", u.getEmail());
+                    row.put("role", u.getRoles().contains(Role.SUPER_ADMIN) ? "SUPER_ADMIN" : "TENANT_ADMIN");
+                    row.put("tenantId", u.getTenantId());
+                    row.put("orgId", u.getOrgId());
+                    row.put("enabled", u.isEnabled());
+                    row.put("createdAt", u.getCreatedAt() != null ? u.getCreatedAt().toString() : null);
+                    return row;
+                })
+                .toList();
+
+        Map<String, Object> stats = new LinkedHashMap<>();
+        stats.put("totalUsers", users.size());
+        stats.put("enabledUsers", users.stream().filter(User::isEnabled).count());
+        stats.put("lockedUsers", users.stream().filter(u -> !u.isAccountNonLocked()).count());
+        stats.put("newUsers7d", users.stream().filter(u -> u.getCreatedAt() != null && u.getCreatedAt().isAfter(now.minusDays(7))).count());
+        stats.put("newUsers30d", users.stream().filter(u -> u.getCreatedAt() != null && u.getCreatedAt().isAfter(now.minusDays(30))).count());
+        stats.put("byRole", byRole);
+        stats.put("byProvider", byProvider);
+        stats.put("signupsByDay", signups);
+        stats.put("admins", admins);
+        return stats;
+    }
+
+    /** Rejects adding a user when the tenant is already at its plan's team-member limit. */
+    private void enforceUserLimit(String tenantId) {
+        if (tenantId == null || tenantId.isBlank()) return;
+        int maxUsers = tenantPlanClient.limitFor(tenantId, "maxUsers");
+        if (maxUsers == TenantPlanClient.UNLIMITED) return;
+        long current = userRepository.countByTenantId(tenantId);
+        if (current >= maxUsers) {
+            throw new SecurityException(String.format(
+                    "Your %s plan allows %d team member%s per tenant and %s already has %d. Upgrade your plan to add more users.",
+                    tenantPlanClient.planName(tenantId), maxUsers, maxUsers == 1 ? "" : "s", tenantId, current));
+        }
+    }
 
     @Transactional
     public AuthDto.AuthResponse register(Register request) {
         if (userRepository.existsByEmail(request.getEmail())) {
             throw new IllegalArgumentException("Email already registered");
         }
+        enforcePasswordPolicy(request.getPassword());
+        enforceUserLimit(request.getTenantId());
 
         Set<Role> roles = (request.getRoles() != null && !request.getRoles().isEmpty())
                 ? request.getRoles()
@@ -286,6 +368,7 @@ public class AuthService {
             user.setLastName(request.getLastName());
         }
         if (request.getNewPassword() != null && !request.getNewPassword().isBlank()) {
+            enforcePasswordPolicy(request.getNewPassword());
             user.setPassword(passwordEncoder.encode(request.getNewPassword()));
         }
 
@@ -359,6 +442,9 @@ public class AuthService {
                 targetTenantId = adminTenantId;
             }
         }
+
+        enforcePasswordPolicy(request.getPassword());
+        enforceUserLimit(targetTenantId);
 
         Set<Role> roles = (request.getRoles() != null && !request.getRoles().isEmpty())
                 ? request.getRoles()

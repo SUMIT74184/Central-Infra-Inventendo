@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import { MessageSquare, X, Send, Bot, User, Minimize2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { usePublicSettings } from "@/hooks/usePlatform";
 
 interface Message {
   id: string;
@@ -46,7 +47,14 @@ function getBotResponse(input: string): string {
   return "Thanks for your question! I can help with information about InventoryOS features, pricing, integrations, security, and more. Try asking about our microservices, multi-tenant architecture, or specific features like order management or warehouse operations.";
 }
 
+/** Hidden when a super admin turns the AI assistant off in System Settings. */
 const AIChatWidget: React.FC = () => {
+  const { data: settings } = usePublicSettings();
+  if (settings && !settings.aiAssistantEnabled) return null;
+  return <AIChatWidgetInner />;
+};
+
+const AIChatWidgetInner: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([
     {

@@ -24,6 +24,9 @@ public class JwtFilter implements GlobalFilter, Ordered {
     private static final Logger log = LoggerFactory.getLogger(JwtFilter.class);
     private final ObjectMapper objectMapper = new ObjectMapper();
 
+    public static final String ATTR_TENANT_ID = "auth.tenantId";
+    public static final String ATTR_ROLES = "auth.roles";
+
     @Override
     public int getOrder() {
         return -1; // Run early
@@ -38,6 +41,7 @@ public class JwtFilter implements GlobalFilter, Ordered {
             path.startsWith("/oauth2/") ||
             path.startsWith("/login/oauth2/") ||
             path.equals("/api/v1/tenants/organization/register") ||
+            path.equals("/api/v1/tenants/platform/public-settings") ||
             path.startsWith("/actuator/")) {
             return chain.filter(exchange);
         }
@@ -65,6 +69,7 @@ public class JwtFilter implements GlobalFilter, Ordered {
             // Extract claims
             String orgId = payload.has("orgId") ? payload.get("orgId").asText() : null;
             String jwtTenantId = payload.has("tenantId") ? payload.get("tenantId").asText() : null;
+            String email = payload.has("sub") ? payload.get("sub").asText() : "";
 
             List<String> roles = new ArrayList<>();
             if (payload.has("roles")) {
@@ -114,10 +119,18 @@ public class JwtFilter implements GlobalFilter, Ordered {
                 }
             }
 
+            // Expose the resolved identity to later filters (plan quota)
+            String effectiveTenantId = incomingTenantId != null && !incomingTenantId.isEmpty() ? incomingTenantId : jwtTenantId;
+            if (effectiveTenantId != null) {
+                exchange.getAttributes().put(ATTR_TENANT_ID, effectiveTenantId);
+            }
+            exchange.getAttributes().put(ATTR_ROLES, roles);
+
             // 6. Inject validated user headers downstream
             ServerHttpRequest modifiedRequest = exchange.getRequest().mutate()
                     .header("X-Org-Id", orgId != null ? orgId : "")
                     .header("X-User-Roles", String.join(",", roles))
+                    .header("X-User-Email", email)
                     .build();
 
             return chain.filter(exchange.mutate().request(modifiedRequest).build());

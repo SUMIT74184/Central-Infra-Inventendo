@@ -1,7 +1,7 @@
 # InventoryOS — Automation Agents Design Document
 
-> **Status:** Planned — Research Phase  
-> **Last Updated:** May 2026  
+> **Status:** Implemented (Demand Forecaster still planned) — managed from the admin panel at `/admin/agents`  
+> **Last Updated:** October 2026  
 > **Principle:** All agents run as `@Scheduled` beans or `@KafkaListener` components inside existing microservices. **No external LLM API key is required.** They are deterministic, rule-based automation routines.
 
 ---
@@ -488,6 +488,8 @@ Each agent checks its `enabled` flag at startup. In development or staging, agen
 ---
 
 # Part II: Custom Automation Agents (Workflow Automations)
+
+> **Implemented** in `AlertSvc` (`engine/`, `controllers/AgentController.java`) and exposed through the gateway at `/api/v1/agents/**`. Smart Automation runs are reported on the `agent-run-reports` topic; pause flags live in the Redis set `agent:paused:{agentKey}` (orgIds); on-demand runs are sent on `agent-commands`. Tier enforcement (§6) is not implemented yet.
 
 ## 1. Product Concept & Naming Standard
 

@@ -19,4 +19,15 @@ public class EmailService {
         log.info("Attachment: [Invoice_{}.pdf] (Fetched from {})", invoiceNumber, pdfUrl);
         log.info("===================================================");
     }
+
+    /**
+     * Simulated notification email for a matched Workflow Automation (SEND_EMAIL action).
+     */
+    public void sendWorkflowEmail(String tenantId, String recipient, String subject, String body) {
+        log.info("================ EMAIL DISPATCH ===================");
+        log.info("To: {} (Tenant {})", recipient, tenantId);
+        log.info("Subject: {}", subject);
+        log.info("Body: {}", body);
+        log.info("===================================================");
+    }
 }

@@ -19,6 +19,8 @@ import {
   Info
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useAuthStore } from "@/stores/authStore";
+import { formatLimit, isUnlimited } from "@/hooks/useBilling";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -63,6 +65,8 @@ interface Tenant {
 
 const AdminTenantsPage: React.FC = () => {
   const { toast } = useToast();
+  // Plans belong to the organization; only a super admin may provision a tenant on a specific tier
+  const isSuperAdmin = useAuthStore((s) => s.user?.role === "super_admin");
   const [tenants, setTenants] = useState<Tenant[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
@@ -185,7 +189,7 @@ const AdminTenantsPage: React.FC = () => {
       } else {
         toast({
           title: "Tenant created",
-          description: `Successfully registered organization: ${newTenantForm.tenantName}.`,
+          description: `Successfully created tenant: ${newTenantForm.tenantName}.`,
         });
       }
       
@@ -324,7 +328,8 @@ const AdminTenantsPage: React.FC = () => {
   // Calculate statistics
   const totalTenantsCount = tenants.length;
   const activeTenantsCount = tenants.filter((t) => t.status === "ACTIVE").length;
-  const totalAllocatedUsers = tenants.reduce((acc, t) => acc + (t.maxUsers || 0), 0);
+  // Unlimited (-1) allocations are not summed
+  const totalAllocatedUsers = tenants.reduce((acc, t) => acc + (isUnlimited(t.maxUsers) ? 0 : t.maxUsers || 0), 0);
   const totalAllocatedStorage = tenants.reduce((acc, t) => acc + (t.maxStorageGb || 0), 0);
 
   const getStatusBadge = (status: string) => {
@@ -453,7 +458,7 @@ const AdminTenantsPage: React.FC = () => {
                   <td className="font-mono text-xs font-semibold">{t.tenantCode}</td>
                   <td className="font-medium">{t.tenantName}</td>
                   <td>{getTierBadge(t.subscriptionTier)}</td>
-                  <td>{t.maxUsers} seats</td>
+                  <td>{formatLimit(t.maxUsers)} seats</td>
                   <td>{t.maxStorageGb} GB</td>
                   <td>{getStatusBadge(t.status)}</td>
                   <td className="text-muted-foreground text-sm">
@@ -517,7 +522,7 @@ const AdminTenantsPage: React.FC = () => {
           <DialogHeader>
             <DialogTitle>Add New Tenant</DialogTitle>
             <DialogDescription>
-              Register a new organization on the platform with schema isolation.
+              Add a new tenant under your organization with schema isolation.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleCreateTenant} className="space-y-4 py-2">
@@ -582,20 +587,22 @@ const AdminTenantsPage: React.FC = () => {
                   onChange={(e) => setNewTenantForm({ ...newTenantForm, contactPhone: e.target.value })}
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="subscriptionTier">Subscription Tier</Label>
-                <select
-                  id="subscriptionTier"
-                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                  value={newTenantForm.subscriptionTier}
-                  onChange={(e) => setNewTenantForm({ ...newTenantForm, subscriptionTier: e.target.value })}
-                >
-                  <option value="BASIC">BASIC (Free Tier)</option>
-                  <option value="STANDARD">STANDARD</option>
-                  <option value="PREMIUM">PREMIUM (Direct Allocation)</option>
-                  <option value="ENTERPRISE">ENTERPRISE</option>
-                </select>
-              </div>
+              {isSuperAdmin && (
+                <div className="space-y-2">
+                  <Label htmlFor="subscriptionTier">Subscription Tier</Label>
+                  <select
+                    id="subscriptionTier"
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                    value={newTenantForm.subscriptionTier}
+                    onChange={(e) => setNewTenantForm({ ...newTenantForm, subscriptionTier: e.target.value })}
+                  >
+                    <option value="BASIC">BASIC (Free Tier)</option>
+                    <option value="STANDARD">STANDARD</option>
+                    <option value="PREMIUM">PREMIUM (Direct Allocation)</option>
+                    <option value="ENTERPRISE">ENTERPRISE</option>
+                  </select>
+                </div>
+              )}
             </div>
 
             <div className="space-y-2">
@@ -618,40 +625,12 @@ const AdminTenantsPage: React.FC = () => {
               />
             </div>
 
-            <div className="grid grid-cols-3 gap-2">
-              <div className="space-y-1">
-                <Label className="text-xs" htmlFor="maxUsers">Max Seats</Label>
-                <Input 
-                  id="maxUsers" 
-                  type="number"
-                  value={newTenantForm.maxUsers}
-                  onChange={(e) => setNewTenantForm({ ...newTenantForm, maxUsers: parseInt(e.target.value) || 1 })}
-                  min={1}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs" htmlFor="maxStorage">Storage (GB)</Label>
-                <Input 
-                  id="maxStorage" 
-                  type="number"
-                  value={newTenantForm.maxStorageGb}
-                  onChange={(e) => setNewTenantForm({ ...newTenantForm, maxStorageGb: parseInt(e.target.value) || 1 })}
-                  min={1}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs" htmlFor="apiLimit">API Limit</Label>
-                <Input 
-                  id="apiLimit" 
-                  type="number"
-                  value={newTenantForm.apiRateLimit}
-                  onChange={(e) => setNewTenantForm({ ...newTenantForm, apiRateLimit: parseInt(e.target.value) || 100 })}
-                  min={100}
-                />
-              </div>
-            </div>
+            <p className="text-xs text-muted-foreground rounded-lg border bg-muted/30 p-3">
+              Seats, warehouses, SKUs, storage and API limits come from your organization's subscription plan and are applied automatically.
+            </p>
 
             <div className="grid grid-cols-2 gap-4 pt-2">
+              {isSuperAdmin && (
               <div className="space-y-2">
                 <Label htmlFor="tier">Subscription Tier</Label>
                 <select
@@ -666,6 +645,7 @@ const AdminTenantsPage: React.FC = () => {
                   <option value="ENTERPRISE">Enterprise</option>
                 </select>
               </div>
+              )}
               
               <div className="flex items-center justify-between p-3 rounded-lg border bg-muted/30 h-10 self-end">
                 <Label className="text-sm font-medium cursor-pointer" htmlFor="isTrial">Start as Trial</Label>
@@ -685,7 +665,7 @@ const AdminTenantsPage: React.FC = () => {
               </Button>
               <Button type="submit" disabled={isSubmitting}>
                 {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                Create Organization
+                Create Tenant
               </Button>
             </DialogFooter>
           </form>
@@ -696,9 +676,9 @@ const AdminTenantsPage: React.FC = () => {
       <Dialog open={showEditModal} onOpenChange={setShowEditModal}>
         <DialogContent className="sm:max-w-[480px]">
           <DialogHeader>
-            <DialogTitle>Edit Organization Details</DialogTitle>
+            <DialogTitle>Edit Tenant Details</DialogTitle>
             <DialogDescription>
-              Update organization properties, resource capacity, and metadata.
+              Update tenant properties, resource capacity, and metadata.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleUpdateTenant} className="space-y-4 py-2">
@@ -756,38 +736,10 @@ const AdminTenantsPage: React.FC = () => {
               />
             </div>
 
-            <div className="grid grid-cols-3 gap-2 pt-2">
-              <div className="space-y-1">
-                <Label className="text-xs" htmlFor="editMaxUsers">Max Seats</Label>
-                <Input 
-                  id="editMaxUsers" 
-                  type="number"
-                  value={editTenantForm.maxUsers}
-                  onChange={(e) => setEditTenantForm({ ...editTenantForm, maxUsers: parseInt(e.target.value) || 1 })}
-                  min={1}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs" htmlFor="editMaxStorage">Storage (GB)</Label>
-                <Input 
-                  id="editMaxStorage" 
-                  type="number"
-                  value={editTenantForm.maxStorageGb}
-                  onChange={(e) => setEditTenantForm({ ...editTenantForm, maxStorageGb: parseInt(e.target.value) || 1 })}
-                  min={1}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs" htmlFor="editApiLimit">API Limit</Label>
-                <Input 
-                  id="editApiLimit" 
-                  type="number"
-                  value={editTenantForm.apiRateLimit}
-                  onChange={(e) => setEditTenantForm({ ...editTenantForm, apiRateLimit: parseInt(e.target.value) || 100 })}
-                  min={100}
-                />
-              </div>
-            </div>
+            <p className="text-xs text-muted-foreground rounded-lg border bg-muted/30 p-3">
+              Plan limits — {formatLimit(editTenantForm.maxUsers)} seats, {editTenantForm.maxStorageGb} GB storage, {formatLimit(editTenantForm.apiRateLimit)} API calls/day.
+              Change them by switching the organization's plan on the Billing page.
+            </p>
 
             <DialogFooter className="pt-4">
               <Button type="button" variant="outline" onClick={() => setShowEditModal(false)} disabled={isSubmitting}>

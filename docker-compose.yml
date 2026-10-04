@@ -42,7 +42,7 @@ services:
   postgres:
     image: postgres:16-alpine
     container_name: shared-postgres
-    command: postgres -N 20 -c shared_buffers=32MB -c work_mem=2MB
+    command: postgres -N 100 -c shared_buffers=32MB -c work_mem=2MB
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
@@ -54,7 +54,7 @@ services:
     logging: *default-logging
     networks:
       - inventory-network
-    mem_limit: 128m
+    mem_limit: 256m
     healthcheck:
       test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}" ]
       interval: 10s
@@ -143,8 +143,10 @@ services:
     ports:
       - "8081:8081"
     environment:
-      JAVA_TOOL_OPTIONS: "-XX:+UseSerialGC -Xss256k -XX:MaxMetaspaceSize=64m -XX:ReservedCodeCacheSize=24m -Xmx192m -Xms96m"
+      JAVA_TOOL_OPTIONS: "-XX:+UseSerialGC -Xss256k -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=24m -Xmx192m -Xms96m"
       SPRING_PROFILES_ACTIVE: docker
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 5
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: 1
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/auth_db
       DB_USERNAME: ${POSTGRES_USER:-postgres}
       DB_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
@@ -167,7 +169,7 @@ services:
     logging: *default-logging
     networks:
       - inventory-network
-    mem_limit: 300m
+    mem_limit: 460m
     restart: on-failure
     healthcheck:
       test: [ "CMD-SHELL", "wget -qO- http://localhost:8081/actuator/health || exit 1" ]
@@ -191,8 +193,10 @@ services:
     ports:
       - "8080:8081"
     environment:
-      JAVA_TOOL_OPTIONS: "-XX:+UseSerialGC -Xss256k -XX:MaxMetaspaceSize=64m -XX:ReservedCodeCacheSize=24m -Xmx192m -Xms96m"
+      JAVA_TOOL_OPTIONS: "-XX:+UseSerialGC -Xss256k -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=24m -Xmx192m -Xms96m"
       SPRING_PROFILES_ACTIVE: docker
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 5
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: 1
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/inventory_db
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-postgres}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
@@ -209,7 +213,7 @@ services:
     logging: *default-logging
     networks:
       - inventory-network
-    mem_limit: 300m
+    mem_limit: 460m
     restart: on-failure
 
   movement-service:
@@ -227,8 +231,10 @@ services:
     ports:
       - "8082:8082"
     environment:
-      JAVA_TOOL_OPTIONS: "-XX:+UseSerialGC -Xss256k -XX:MaxMetaspaceSize=64m -XX:ReservedCodeCacheSize=24m -Xmx128m -Xms64m"
+      JAVA_TOOL_OPTIONS: "-XX:+UseSerialGC -Xss256k -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=24m -Xmx128m -Xms64m"
       SPRING_PROFILES_ACTIVE: docker
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 5
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: 1
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/movement_db
       DB_USERNAME: ${POSTGRES_USER:-postgres}
       DB_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
@@ -250,7 +256,7 @@ services:
     logging: *default-logging
     networks:
       - inventory-network
-    mem_limit: 220m
+    mem_limit: 380m
     restart: on-failure
 
   order-service:
@@ -268,8 +274,10 @@ services:
     ports:
       - "8083:8082"
     environment:
-      JAVA_TOOL_OPTIONS: "-XX:+UseSerialGC -Xss256k -XX:MaxMetaspaceSize=64m -XX:ReservedCodeCacheSize=24m -Xmx192m -Xms96m"
+      JAVA_TOOL_OPTIONS: "-XX:+UseSerialGC -Xss256k -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=24m -Xmx192m -Xms96m"
       SPRING_PROFILES_ACTIVE: docker
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 5
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: 1
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/order_db
       SPRING_DATASOURCE_USERNAME: root
       SPRING_DATASOURCE_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
@@ -290,7 +298,7 @@ services:
     logging: *default-logging
     networks:
       - inventory-network
-    mem_limit: 300m
+    mem_limit: 460m
     restart: on-failure
 
   tenant-service:
@@ -308,8 +316,10 @@ services:
     ports:
       - "8084:8084"
     environment:
-      JAVA_TOOL_OPTIONS: "-XX:+UseSerialGC -Xss256k -XX:MaxMetaspaceSize=64m -XX:ReservedCodeCacheSize=24m -Xmx128m -Xms64m"
+      JAVA_TOOL_OPTIONS: "-XX:+UseSerialGC -Xss256k -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=24m -Xmx128m -Xms64m"
       SPRING_PROFILES_ACTIVE: docker
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 5
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: 1
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/tenant_db
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-postgres}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
@@ -326,7 +336,7 @@ services:
     logging: *default-logging
     networks:
       - inventory-network
-    mem_limit: 220m
+    mem_limit: 380m
     restart: on-failure
 
   warehouse-service:
@@ -344,8 +354,10 @@ services:
     ports:
       - "8085:8080"
     environment:
-      JAVA_TOOL_OPTIONS: "-XX:+UseSerialGC -Xss256k -XX:MaxMetaspaceSize=64m -XX:ReservedCodeCacheSize=24m -Xmx128m -Xms64m"
+      JAVA_TOOL_OPTIONS: "-XX:+UseSerialGC -Xss256k -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=24m -Xmx128m -Xms64m"
       SPRING_PROFILES_ACTIVE: docker
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 5
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: 1
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/warehousedb
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-postgres}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
@@ -363,7 +375,7 @@ services:
     logging: *default-logging
     networks:
       - inventory-network
-    mem_limit: 220m
+    mem_limit: 380m
     restart: on-failure
 
   billing-service:
@@ -381,8 +393,10 @@ services:
     ports:
       - "8086:8086"
     environment:
-      JAVA_TOOL_OPTIONS: "-XX:+UseSerialGC -Xss256k -XX:MaxMetaspaceSize=64m -XX:ReservedCodeCacheSize=24m -Xmx128m -Xms64m"
+      JAVA_TOOL_OPTIONS: "-XX:+UseSerialGC -Xss256k -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=24m -Xmx128m -Xms64m"
       SPRING_PROFILES_ACTIVE: docker
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 5
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: 1
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/billing_db
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-postgres}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
@@ -402,7 +416,7 @@ services:
     logging: *default-logging
     networks:
       - inventory-network
-    mem_limit: 220m
+    mem_limit: 380m
     restart: on-failure
 
   alert-service:
@@ -420,8 +434,10 @@ services:
     ports:
       - "8087:8087"
     environment:
-      JAVA_TOOL_OPTIONS: "-XX:+UseSerialGC -Xss256k -XX:MaxMetaspaceSize=64m -XX:ReservedCodeCacheSize=24m -Xmx128m -Xms64m"
+      JAVA_TOOL_OPTIONS: "-XX:+UseSerialGC -Xss256k -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=24m -Xmx128m -Xms64m"
       SPRING_PROFILES_ACTIVE: docker
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 5
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: 1
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/alert_db
       DB_HOST: postgres
       DB_PORT: 5432
@@ -443,7 +459,7 @@ services:
     logging: *default-logging
     networks:
       - inventory-network
-    mem_limit: 220m
+    mem_limit: 380m
     restart: on-failure
 
   api-gateway:
@@ -461,8 +477,10 @@ services:
     ports:
       - "8000:8080"
     environment:
-      JAVA_TOOL_OPTIONS: "-XX:+UseSerialGC -Xss256k -XX:MaxMetaspaceSize=64m -XX:ReservedCodeCacheSize=24m -Xmx192m -Xms96m"
+      JAVA_TOOL_OPTIONS: "-XX:+UseSerialGC -Xss256k -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=24m -Xmx192m -Xms96m"
       SPRING_PROFILES_ACTIVE: docker
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 5
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: 1
       AUTH_SERVICE_URL: http://auth-service:8081
       INVENTORY_SERVICE_URL: http://inventory-service:8081
       ORDER_SERVICE_URL: http://order-service:8082
@@ -478,7 +496,7 @@ services:
     logging: *default-logging
     networks:
       - inventory-network
-    mem_limit: 300m
+    mem_limit: 460m
     restart: on-failure
 
 # ---------------------------------------------------------------------------

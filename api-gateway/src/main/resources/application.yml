@@ -17,6 +17,8 @@ spring:
             allowCredentials: true
             exposedHeaders:
               - "Authorization"
+              - "X-RateLimit-Limit"
+              - "X-RateLimit-Used"
       default-filters:
         - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials, RETAIN_FIRST
       routes:
@@ -63,7 +65,7 @@ spring:
         - id: alerts
           uri: ${ALERT_SERVICE_URL:http://alert-service:8087}
           predicates:
-            - Path=/api/v1/alerts/**
+            - Path=/api/v1/alerts/**,/api/v1/agents/**
 
         - id: billing
           uri: ${BILLING_SERVICE_URL:http://billing-service:8086}
