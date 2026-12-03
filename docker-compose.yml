@@ -1,5 +1,3 @@
-version: '3.8'
- 
 # Global logging configuration to prevent disk growth
 x-logging: &default-logging
   driver: "json-file"
@@ -9,28 +7,21 @@ x-logging: &default-logging
 
 
 # =============================================================================
-#  CENTRAL INFRA — Single docker-compose for all microservices
+#  Inventory platform: infrastructure + 8 services + API gateway + web UI
 #
-#  Shared infrastructure (run ONCE, not 8 times):
-#    • PostgreSQL  – one instance, one DB per service  (port 5432)
-#    • MySQL       – order-service only                (port 3306)
-#    • Redis       – one shared instance               (port 6379)
-#    • Zookeeper   – one instance                      (internal)
-#    • Kafka       – one broker                        (port 9092 / 29092)
-#    • Kafka UI    – browser at http://localhost:8090
+#  Quick start (only Docker needed; images build from source):
+#    cp .env.example .env              # then set real passwords / secrets
+#    docker compose up -d --build      # first build takes a few minutes
+#    open http://localhost:3000        # web UI (FRONTEND_PORT)
+#    ./scripts/seed-demo.sh            # optional: demo business with sample data
 #
-#  Quick-start:
-#    docker-compose up -d                  # start everything
-#    docker-compose up -d postgres redis kafka   # infra only, run services locally
-#    docker-compose logs -f auth-service   # tail a service
-#    docker-compose down -v                # stop & wipe volumes
+#  Useful:
+#    docker compose ps                 # every service reports (healthy) when ready
+#    docker compose logs -f inventory-service
+#    docker compose down               # stop (data kept in volumes)
+#    docker compose down -v            # stop and DELETE all data
 #
-#  Required .env file at project root:
-#    POSTGRES_USER=postgres
-#    POSTGRES_PASSWORD=postgres
-#    MYSQL_ROOT_PASSWORD=root
-#    JWT_SECRET=<long-random-secret>
-#    REDIS_PASSWORD=          # leave blank for no password (dev default)
+#  Database schemas are created and upgraded by Flyway when each service starts.
 # =============================================================================
 
 services:
@@ -78,7 +69,7 @@ services:
       - inventory-network
     mem_limit: 192m
     healthcheck:
-      test: [ "CMD", "mysqladmin", "ping", "-h", "localhost", "-proot" ]
+      test: [ "CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent" ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -139,7 +130,7 @@ services:
     develop:
       watch:
         - action: rebuild
-          path: ./services/Auth/target
+          path: ./services/Auth/src
     ports:
       - "8081:8081"
     environment:
@@ -158,6 +149,7 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-placeholder-id}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-placeholder-secret}
       FACEBOOK_CLIENT_ID: ${FACEBOOK_CLIENT_ID:-placeholder-id}
+      APP_FRONTEND_URL: ${PUBLIC_URL:-http://localhost:3000}
       FACEBOOK_CLIENT_SECRET: ${FACEBOOK_CLIENT_SECRET:-placeholder-secret}
     depends_on:
       postgres:
@@ -172,11 +164,11 @@ services:
     mem_limit: 460m
     restart: on-failure
     healthcheck:
-      test: [ "CMD-SHELL", "wget -qO- http://localhost:8081/actuator/health || exit 1" ]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 60s
+      test: [ "CMD-SHELL", "wget -qO- http://127.0.0.1:8081/actuator/health | grep -q '\"status\":\"UP\"' || exit 1" ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
 
   inventory-service:
     build:
@@ -189,7 +181,7 @@ services:
     develop:
       watch:
         - action: rebuild
-          path: ./services/Microservice1/target
+          path: ./services/Microservice1/src
     ports:
       - "8080:8081"
     environment:
@@ -215,6 +207,12 @@ services:
       - inventory-network
     mem_limit: 460m
     restart: on-failure
+    healthcheck:
+      test: [ "CMD-SHELL", "wget -qO- http://127.0.0.1:8081/actuator/health | grep -q '\"status\":\"UP\"' || exit 1" ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
 
   movement-service:
     build:
@@ -227,7 +225,7 @@ services:
     develop:
       watch:
         - action: rebuild
-          path: ./services/MovementMcs/target
+          path: ./services/MovementMcs/src
     ports:
       - "8082:8082"
     environment:
@@ -258,6 +256,12 @@ services:
       - inventory-network
     mem_limit: 380m
     restart: on-failure
+    healthcheck:
+      test: [ "CMD-SHELL", "wget -qO- http://127.0.0.1:8082/actuator/health | grep -q '\"status\":\"UP\"' || exit 1" ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
 
   order-service:
     build:
@@ -270,7 +274,7 @@ services:
     develop:
       watch:
         - action: rebuild
-          path: ./services/OrderSvc/target
+          path: ./services/OrderSvc/src
     ports:
       - "8083:8082"
     environment:
@@ -300,6 +304,12 @@ services:
       - inventory-network
     mem_limit: 460m
     restart: on-failure
+    healthcheck:
+      test: [ "CMD-SHELL", "wget -qO- http://127.0.0.1:8082/actuator/health | grep -q '\"status\":\"UP\"' || exit 1" ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
 
   tenant-service:
     build:
@@ -312,7 +322,7 @@ services:
     develop:
       watch:
         - action: rebuild
-          path: ./services/TenantMvc/target
+          path: ./services/TenantMvc/src
     ports:
       - "8084:8084"
     environment:
@@ -338,6 +348,12 @@ services:
       - inventory-network
     mem_limit: 380m
     restart: on-failure
+    healthcheck:
+      test: [ "CMD-SHELL", "wget -qO- http://127.0.0.1:8084/actuator/health | grep -q '\"status\":\"UP\"' || exit 1" ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
 
   warehouse-service:
     build:
@@ -350,7 +366,7 @@ services:
     develop:
       watch:
         - action: rebuild
-          path: ./services/WareHousemcs/target
+          path: ./services/WareHousemcs/src
     ports:
       - "8085:8080"
     environment:
@@ -377,6 +393,12 @@ services:
       - inventory-network
     mem_limit: 380m
     restart: on-failure
+    healthcheck:
+      test: [ "CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health | grep -q '\"status\":\"UP\"' || exit 1" ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
 
   billing-service:
     build:
@@ -389,7 +411,7 @@ services:
     develop:
       watch:
         - action: rebuild
-          path: ./services/Billing-Payment/target
+          path: ./services/Billing-Payment/src
     ports:
       - "8086:8086"
     environment:
@@ -418,6 +440,12 @@ services:
       - inventory-network
     mem_limit: 380m
     restart: on-failure
+    healthcheck:
+      test: [ "CMD-SHELL", "wget -qO- http://127.0.0.1:8086/actuator/health | grep -q '\"status\":\"UP\"' || exit 1" ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
 
   alert-service:
     build:
@@ -430,7 +458,7 @@ services:
     develop:
       watch:
         - action: rebuild
-          path: ./services/AlertSvc/target
+          path: ./services/AlertSvc/src
     ports:
       - "8087:8087"
     environment:
@@ -461,6 +489,12 @@ services:
       - inventory-network
     mem_limit: 380m
     restart: on-failure
+    healthcheck:
+      test: [ "CMD-SHELL", "wget -qO- http://127.0.0.1:8087/actuator/health | grep -q '\"status\":\"UP\"' || exit 1" ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
 
   api-gateway:
     build:
@@ -473,7 +507,7 @@ services:
     develop:
       watch:
         - action: rebuild
-          path: ./api-gateway/target
+          path: ./api-gateway/src
     ports:
       - "8000:8080"
     environment:
@@ -493,10 +527,50 @@ services:
     depends_on:
       auth-service:
         condition: service_healthy
+      inventory-service:
+        condition: service_healthy
+      movement-service:
+        condition: service_healthy
+      order-service:
+        condition: service_healthy
+      tenant-service:
+        condition: service_healthy
+      warehouse-service:
+        condition: service_healthy
+      billing-service:
+        condition: service_healthy
+      alert-service:
+        condition: service_healthy
     logging: *default-logging
     networks:
       - inventory-network
     mem_limit: 460m
+    restart: on-failure
+    healthcheck:
+      test: [ "CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health | grep -q '\"status\":\"UP\"' || exit 1" ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
+
+  # ---------------------------------------------------------------------------
+  #  WEB UI  (nginx serves the React app and proxies /api to the gateway)
+  # ---------------------------------------------------------------------------
+
+  frontend:
+    build:
+      context: ./cloudspan-inventory
+      dockerfile: Dockerfile
+    container_name: frontend
+    ports:
+      - "${FRONTEND_PORT:-3000}:80"
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+    logging: *default-logging
+    networks:
+      - inventory-network
+    mem_limit: 64m
     restart: on-failure
 
 # ---------------------------------------------------------------------------

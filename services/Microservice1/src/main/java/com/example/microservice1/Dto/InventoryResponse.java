@@ -1,5 +1,7 @@
 package com.example.microservice1.Dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
 import com.example.microservice1.model.Inventory;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -12,6 +14,9 @@ import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.fasterxml.jackson.datatype.jsr310.ser.LocalDateTimeSerializer;
 import com.fasterxml.jackson.datatype.jsr310.deser.LocalDateTimeDeserializer;
 
+// Derived getters (productId, price, inStock) are serialized for API clients but have no setters;
+// ignoring unknown properties lets cached copies be read back from Redis.
+@JsonIgnoreProperties(ignoreUnknown = true)
 @Data
 @AllArgsConstructor
 @NoArgsConstructor

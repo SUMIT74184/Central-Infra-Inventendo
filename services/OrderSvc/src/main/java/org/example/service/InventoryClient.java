@@ -8,24 +8,29 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 
-@FeignClient(name = "inventory-service", url = "${inventory.service.url}", fallback = InventoryClientFallback.class)
-// Temp change
-
-// @FeignClient(name="inventory-service", url = "${inventory.service.url}")
+/**
+ * Inventory service calls. Every call carries the tenant, so an order can only see and reserve the
+ * tenant's own products. Failures never pretend to succeed: see {@link InventoryClientFallbackFactory}.
+ */
+@FeignClient(name = "inventory-service", url = "${inventory.service.url}", fallbackFactory = InventoryClientFallbackFactory.class)
 public interface InventoryClient {
 
     @GetMapping("/api/v1/inventory/product/{productId}")
-    InventoryResponse getInventory(@PathVariable("productId") Long productId);
+    InventoryResponse getInventory(@PathVariable("productId") Long productId,
+                                   @RequestHeader("X-Tenant-Id") String tenantId);
 
+    /** Reserve stock for an order line. */
     @PutMapping("/api/v1/inventory/reserve/{productId}")
-    boolean reserveInventory(@PathVariable("productId") Long productId, @RequestParam("quantity") Integer quantity);
+    boolean reserveInventory(@PathVariable("productId") Long productId, @RequestParam("quantity") Integer quantity,
+                             @RequestHeader("X-Tenant-Id") String tenantId);
 
-    @PutMapping("/api/v1/inventory/release/{productId}")
-    void releaseInventory(@PathVariable("productId") Long productId, @RequestParam("quantity") Integer quantity);
+    /** Give reserved stock back (order cancelled or failed). On-hand stock is unchanged. */
+    @PutMapping("/api/v1/inventory/cancel-reservation/{productId}")
+    void cancelReservation(@PathVariable("productId") Long productId, @RequestParam("quantity") Integer quantity,
+                           @RequestHeader("X-Tenant-Id") String tenantId);
 
     @GetMapping("/api/v1/inventory/check-availability")
     boolean checkAvailability(@RequestParam("sku") String sku, @RequestParam("quantity") Integer quantity,
             @RequestParam(value = "warehouseId", required = false) String warehouseId,
-            @RequestHeader("X-Tenant-ID") String tenantId);
-
+            @RequestHeader("X-Tenant-Id") String tenantId);
 }

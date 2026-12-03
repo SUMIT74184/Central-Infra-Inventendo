@@ -1,0 +1,1163 @@
+# INVENTENDO
+## Master Product Strategy, Business Model & Development Roadmap
+
+**Document version:** 1.0  
+**Status:** Proposed product strategy — pending repository audit  
+**Product category:** Open-source, AI-powered supply chain and logistics management platform  
+**Target market:** Indian SMBs initially, followed by international businesses and enterprises.
+
+---
+
+# 1. Product Vision
+
+Inventendo aims to become a modular, open-source supply chain operating platform that enables businesses to manage, monitor, automate and optimize their supply chain operations.
+
+The platform should allow businesses to:
+
+- Manage inventory and warehouse operations.
+- Manage procurement, suppliers and orders.
+- Monitor logistics and transportation.
+- Predict supply chain disruptions.
+- Automate repetitive operational workflows.
+- Make data-driven business decisions.
+- Deploy software on their own infrastructure.
+- Maintain ownership and control of sensitive business data.
+
+The long-term objective is to establish Inventendo as an independent enterprise software ecosystem rather than a standalone inventory management application.
+
+## Core principles
+
+- Open-source accessibility.
+- Self-hosted infrastructure.
+- Data sovereignty.
+- Modular product architecture.
+- AI-powered operational intelligence.
+- Mobile-first warehouse operations.
+- Enterprise-grade security.
+- Affordable business adoption.
+- Interoperability with existing enterprise software.
+
+---
+
+# 2. Existing Technical Foundation
+
+The currently reported architecture includes:
+
+- Five backend microservices.
+- Event-driven architecture.
+- Spring Boot.
+- Next.js.
+- Apache Kafka.
+- Redis.
+- Docker.
+- Kubernetes.
+- Supply chain analytics dashboards.
+- Warehouse KPI monitoring.
+- Initial anomaly detection capabilities.
+
+All these capabilities must be verified against the actual repository.
+
+The development agents must not assume that a feature is complete simply because its service, controller, UI component or database schema exists.
+
+---
+
+# 3. Long-Term Product Ecosystem
+
+## 3.1 Inventendo Core
+
+**Purpose:** Central business and inventory management platform.
+
+Required capabilities:
+
+- Product catalogue management.
+- SKU management.
+- Inventory management.
+- Stock movement tracking.
+- Stock adjustment.
+- Purchase orders.
+- Sales orders.
+- Supplier management.
+- Customer management.
+- Stock transfers.
+- Batch and lot tracking.
+- Expiry date management.
+- Reorder level configuration.
+- Inventory valuation.
+- Multi-location inventory.
+- Audit history.
+- CSV and Excel import/export.
+- Business reporting.
+
+## 3.2 Inventendo WMS
+
+**Purpose:** Warehouse management system.
+
+Required capabilities:
+
+- Multiple warehouse management.
+- Warehouse zones and storage locations.
+- Rack and bin management.
+- Goods receiving.
+- Putaway management.
+- Picking and packing.
+- Dispatch management.
+- Barcode and QR code scanning.
+- Stock reconciliation.
+- Cycle counting.
+- Warehouse employee management.
+- Warehouse performance analytics.
+- Warehouse capacity monitoring.
+- FIFO and FEFO inventory workflows.
+- Damaged and returned goods management.
+
+## 3.3 Inventendo Logistics
+
+**Purpose:** Transportation and distribution management.
+
+Required capabilities:
+
+- Shipment creation and tracking.
+- Fleet management.
+- Driver management.
+- Delivery assignments.
+- Dispatch planning.
+- Route optimization.
+- GPS integration.
+- Estimated delivery time.
+- Proof of delivery.
+- Delivery status notifications.
+- Transportation cost analytics.
+- Carrier management.
+- Reverse logistics.
+- Delivery performance reporting.
+
+## 3.4 Inventendo Intelligence
+
+**Purpose:** AI and machine learning intelligence layer.
+
+Required capabilities:
+
+### Predictive intelligence
+
+- Demand forecasting.
+- Stockout prediction.
+- Overstock prediction.
+- Inventory anomaly detection.
+- Supplier risk prediction.
+- Delivery delay prediction.
+- Warehouse capacity forecasting.
+
+### Prescriptive intelligence
+
+- Reorder quantity recommendations.
+- Inventory redistribution recommendations.
+- Procurement optimization.
+- Warehouse allocation recommendations.
+- Transportation route optimization.
+- Safety stock recommendations.
+
+### Generative AI
+
+- Natural-language supply chain assistant.
+- Business data question answering.
+- Automated report generation.
+- Document and invoice extraction.
+- Supply chain knowledge retrieval.
+- Explainable AI recommendations.
+- Operational incident summarization.
+
+### Future agentic AI
+
+- Inventory monitoring agent.
+- Procurement recommendation agent.
+- Supplier risk agent.
+- Logistics monitoring agent.
+- Warehouse optimization agent.
+- Business reporting agent.
+- Multi-agent workflow orchestration.
+
+AI agents must respect tenant isolation, user permissions and human approval requirements.
+
+Initially, AI agents should recommend actions rather than autonomously modify inventory or approve financial transactions.
+
+## 3.5 Inventendo Mobile
+
+**Purpose:** Android and future iOS applications.
+
+Proposed stack:
+
+- React Native.
+- Expo.
+- TypeScript.
+- Expo Router.
+- TanStack Query.
+- Zustand.
+- Secure token storage.
+- Firebase Cloud Messaging or equivalent push notification infrastructure.
+
+### Warehouse employee application
+
+- Barcode scanning.
+- Goods receiving.
+- Stock counting.
+- Picking and packing.
+- Stock transfers.
+- Inventory lookup.
+- Warehouse task assignments.
+- Damage reporting.
+- Offline operation.
+
+### Manager application
+
+- Inventory dashboards.
+- Warehouse KPIs.
+- Operational alerts.
+- Purchase order approvals.
+- Shipment monitoring.
+- AI recommendations.
+- Business reports.
+
+### Driver application
+
+- Assigned deliveries.
+- Navigation integration.
+- Shipment status updates.
+- Proof of delivery.
+- Location updates with appropriate permissions.
+- Delivery incident reporting.
+
+All mobile applications should reuse the existing backend through the API Gateway.
+
+Do not create duplicate backend business logic specifically for mobile applications.
+
+## 3.6 Inventendo Connect
+
+**Purpose:** Enterprise integration and extensibility platform.
+
+Potential integrations:
+
+- Tally.
+- SAP.
+- Odoo.
+- ERPNext.
+- Zoho.
+- Shopify.
+- WooCommerce.
+- Accounting platforms.
+- E-commerce marketplaces.
+- Courier and shipping providers.
+- External warehouse systems.
+- External business intelligence platforms.
+
+Technical capabilities:
+
+- REST APIs.
+- Webhooks.
+- Event subscriptions.
+- Data import/export.
+- Integration connectors.
+- API keys.
+- OAuth2 integrations.
+- Integration SDK.
+- Future plugin marketplace.
+
+Inventendo should complement existing ERP systems rather than attempting to replace every ERP function.
+
+---
+
+# 4. Product Editions and Business Model
+
+## 4.1 Inventendo Community
+
+Free and open-source edition.
+
+Proposed features:
+
+- Self-hosted deployment.
+- Inventory management.
+- Warehouse management.
+- Basic procurement.
+- Order management.
+- Basic analytics.
+- Core mobile application.
+- REST APIs.
+- Community documentation.
+- Community support.
+- Manual backup and restore.
+
+Objectives:
+
+- Encourage adoption.
+- Build developer community.
+- Reduce customer acquisition friction.
+- Enable businesses to evaluate the platform.
+- Establish credibility through transparency.
+
+## 4.2 Inventendo Cloud
+
+Fully managed SaaS offering.
+
+Proposed features:
+
+- Managed infrastructure.
+- Automated backups.
+- Automatic updates.
+- Business onboarding.
+- Monitoring and alerting.
+- Managed database services.
+- Subscription billing.
+- Multi-tenant architecture.
+- Optional AI capabilities.
+- Technical support.
+
+Proposed pricing hypotheses:
+
+| Plan | Price |
+|---|---:|
+| Community | Free |
+| Cloud Starter | ₹1,999/month |
+| Cloud Business | ₹4,999/month |
+| Cloud Enterprise | Custom pricing |
+
+Pricing must be validated through customer interviews and infrastructure cost analysis.
+
+## 4.3 Inventendo Enterprise
+
+Commercial offering for larger businesses.
+
+Proposed capabilities:
+
+- Advanced AI forecasting.
+- Advanced operational analytics.
+- Enterprise SSO.
+- SAML/OIDC authentication.
+- Custom ERP integrations.
+- Advanced audit reporting.
+- Compliance-oriented features.
+- Dedicated support.
+- SLA-based contracts.
+- Private cloud deployments.
+- Advanced disaster recovery.
+- Custom workflows.
+- Enterprise administration.
+
+Proposed starting price: ₹60,000 per year, subject to validation.
+
+## 4.4 Additional revenue streams
+
+- Installation and implementation.
+- Data migration.
+- Custom integrations.
+- Technical support contracts.
+- Employee training.
+- Custom development.
+- AI inference subscriptions.
+- Managed hosting.
+- Partner implementation programmes.
+- Future integration marketplace.
+
+## 4.5 Illustrative revenue scenario
+
+| Revenue source | Customers/projects | Monthly revenue |
+|---|---:|---:|
+| Cloud Starter | 55 | ₹1,09,945 |
+| Cloud Business | 15 | ₹74,985 |
+| Enterprise | 5 | ₹25,000 |
+| Implementation projects | 2 | ₹50,000 |
+| Total | | ₹2,59,930 |
+
+Monthly recurring revenue: ₹2,09,930.
+
+Annual recurring revenue: ₹25,19,160.
+
+Annualized total gross revenue: ₹31,19,160.
+
+This is an illustrative scenario, not a forecast. It excludes infrastructure, employee salaries, taxes, customer acquisition, support costs and churn.
+
+---
+
+# 5. Target Customers
+
+## Initial customer segments
+
+- Wholesale distributors.
+- Small and medium-sized warehouses.
+- E-commerce sellers.
+- Small manufacturers.
+- Retail distribution businesses.
+- Inventory-intensive SMBs.
+
+## Secondary customer segments
+
+- Third-party logistics companies.
+- Pharmaceutical distributors.
+- Cold-chain businesses.
+- Large manufacturing companies.
+- Enterprise supply chain operators.
+
+## Initial geographical market
+
+- Mumbai Metropolitan Region.
+- Bhiwandi.
+- Vasai.
+- Palghar.
+- Thane.
+- Navi Mumbai.
+- Taloja.
+
+These locations are proposed customer acquisition areas and not verified sales leads.
+
+## Ideal initial customer
+
+A small or medium-sized distributor with approximately 10–100 employees, one or more warehouses, and inventory operations dependent on spreadsheets, manual processes or disconnected software.
+
+## Customer value proposition
+
+- Reduce inventory discrepancies.
+- Reduce stockouts.
+- Reduce excess inventory.
+- Improve warehouse productivity.
+- Reduce manual data entry.
+- Improve order fulfilment.
+- Increase supply chain visibility.
+- Protect sensitive business data.
+- Reduce dependency on expensive proprietary software.
+
+---
+
+# 6. Target System Architecture
+
+## 6.1 Client applications
+
+- Next.js administration dashboard.
+- React Native warehouse application.
+- React Native manager application.
+- React Native driver application.
+- Third-party integrations.
+- Public developer APIs.
+
+## 6.2 API and security layer
+
+- API Gateway.
+- Authentication.
+- Authorization.
+- Role-based access control.
+- Tenant identification.
+- Rate limiting.
+- Request validation.
+- API versioning.
+- API documentation.
+
+## 6.3 Proposed business domains
+
+- Identity and access management.
+- Organization and tenant management.
+- Inventory management.
+- Warehouse management.
+- Order management.
+- Procurement management.
+- Supplier management.
+- Logistics management.
+- Notification management.
+- Analytics and reporting.
+- Billing and subscription management.
+- Integration management.
+- AI intelligence.
+
+These are logical business domains, not a requirement to create thirteen separate microservices.
+
+Development agents must evaluate whether existing services can support these domains before recommending new services.
+
+Avoid unnecessary microservice fragmentation.
+
+## 6.4 Event-driven infrastructure
+
+Apache Kafka should support asynchronous workflows where appropriate.
+
+Potential domain events:
+
+- PRODUCT_CREATED
+- STOCK_RECEIVED
+- STOCK_ADJUSTED
+- STOCK_TRANSFERRED
+- INVENTORY_RESERVED
+- INVENTORY_RELEASED
+- INVENTORY_LOW
+- PURCHASE_ORDER_CREATED
+- PURCHASE_ORDER_APPROVED
+- ORDER_CREATED
+- ORDER_FULFILLED
+- SHIPMENT_CREATED
+- SHIPMENT_DISPATCHED
+- SHIPMENT_DELIVERED
+- ANOMALY_DETECTED
+- REORDER_RECOMMENDED
+
+Required reliability mechanisms:
+
+- Event schema versioning.
+- Idempotent consumers.
+- Retry policies.
+- Dead-letter topics.
+- Transactional outbox pattern where appropriate.
+- Event replay strategy.
+- Consumer monitoring.
+- Distributed tracing.
+- Eventual consistency handling.
+- Compensating transactions where necessary.
+
+## 6.5 Inventory correctness
+
+Inventory quantities must remain accurate despite concurrent requests and asynchronous processing.
+
+Verify:
+
+- Atomic stock adjustments.
+- Inventory reservation.
+- Prevention of overselling.
+- Prevention of duplicate stock movements.
+- Concurrency control.
+- Transaction boundaries.
+- Stock movement audit ledger.
+- Consistency between inventory and order services.
+- Recovery from partial failures.
+
+Strong consistency should be maintained for critical inventory operations where required.
+
+Eventual consistency can be used for analytics, notifications and other non-critical read models.
+
+## 6.6 Data infrastructure
+
+- PostgreSQL or existing transactional databases.
+- Redis for caching and appropriate transient workloads.
+- Kafka for event streaming.
+- Object storage for documents and media.
+- Optional vector database for AI retrieval.
+- Optional analytics storage when justified by workload.
+
+Evaluate existing databases before introducing additional infrastructure.
+
+---
+
+# 7. Open-Source and Self-Hosted Strategy
+
+## Deployment targets
+
+- Linux servers.
+- Local business infrastructure.
+- Private cloud.
+- Virtual machines.
+- Docker Compose.
+- Kubernetes.
+- AWS, Azure and Google Cloud.
+- On-premises warehouse servers.
+
+## Installation requirements
+
+The target installation experience should be:
+
+    git clone <inventendo-repository>
+    cd inventendo
+    cp .env.example .env
+    docker compose up -d
+
+Production installation must additionally include secure credentials, TLS, persistence and backup configuration.
+
+## Required open-source repository assets
+
+- README.md
+- LICENSE
+- CONTRIBUTING.md
+- SECURITY.md
+- CODE_OF_CONDUCT.md
+- CHANGELOG.md
+- .env.example
+- Docker Compose configuration
+- Dockerfiles
+- Database migration scripts
+- Architecture documentation
+- API documentation
+- Installation documentation
+- Upgrade documentation
+- Backup and restore documentation
+- Troubleshooting documentation
+- Sample data
+- Automated tests
+
+## Distribution
+
+- GitHub repository.
+- Versioned Docker images.
+- GitHub Releases.
+- Automated release pipelines.
+- Helm charts when justified.
+- Community discussion channels.
+- Public issue tracker.
+
+## Licensing
+
+Proposed options:
+
+- AGPL v3.
+- Apache 2.0.
+- MIT.
+
+AGPL v3 is a candidate for the community edition, but the final decision must consider:
+
+- Commercial adoption.
+- Contributor rights.
+- Third-party dependency licences.
+- Enterprise module boundaries.
+- Dual-licensing requirements.
+- Network-use source disclosure obligations.
+
+No licence should be selected or changed automatically without founder approval.
+
+---
+
+# 8. Enterprise Production Readiness
+
+## Security
+
+- JWT authentication.
+- Secure refresh token management.
+- Role-based access control.
+- Tenant isolation.
+- Password hashing.
+- Secret management.
+- TLS.
+- Input validation.
+- SQL injection prevention.
+- API rate limiting.
+- Audit logging.
+- Dependency vulnerability scanning.
+- Container security scanning.
+- Least-privilege access.
+- Secure file uploads.
+
+## Reliability
+
+- Service health checks.
+- Readiness and liveness probes.
+- Circuit breakers where appropriate.
+- Request timeouts.
+- Retry policies.
+- Graceful shutdown.
+- Database connection pooling.
+- Kafka failure handling.
+- Disaster recovery.
+- Backup and restore testing.
+
+## Observability
+
+- Structured application logs.
+- Centralized logging.
+- Metrics collection.
+- Distributed tracing.
+- Service dashboards.
+- Kafka consumer lag monitoring.
+- Database monitoring.
+- Operational alerting.
+
+Potential tools:
+
+- Spring Boot Actuator.
+- Prometheus.
+- Grafana.
+- OpenTelemetry.
+- Loki.
+
+## Testing
+
+- Unit tests.
+- Integration tests.
+- API contract tests.
+- Kafka integration tests.
+- End-to-end tests.
+- Load tests.
+- Security tests.
+- Tenant isolation tests.
+- Inventory concurrency tests.
+- Backup and restore tests.
+- Mobile offline synchronization tests.
+
+## DevOps
+
+- CI/CD pipelines.
+- Automated builds.
+- Versioned container images.
+- Database migration automation.
+- Environment-specific configuration.
+- Staging environment.
+- Release management.
+- Rollback procedures.
+- Infrastructure documentation.
+
+---
+
+# 9. AI Development Strategy
+
+AI capabilities should be introduced according to business value and data availability.
+
+## Phase 1: Operational analytics
+
+- Warehouse KPIs.
+- Inventory movement analytics.
+- Low-stock alerts.
+- Inventory ageing reports.
+- Rule-based anomaly detection.
+
+## Phase 2: Machine learning
+
+- Statistical anomaly detection.
+- Demand forecasting.
+- Stockout prediction.
+- Supplier performance modelling.
+- Forecast accuracy monitoring.
+
+Potential technologies:
+
+- Python.
+- FastAPI.
+- scikit-learn.
+- PyTorch.
+- Time-series forecasting models.
+
+## Phase 3: Generative AI
+
+- Business analytics assistant.
+- RAG-based knowledge retrieval.
+- Natural-language reporting.
+- Document extraction.
+- Explainable recommendations.
+
+Potential technologies:
+
+- LangChain.
+- LangGraph.
+- Qdrant or another justified vector database.
+- Local or hosted LLMs.
+- Structured tool calling.
+
+## Phase 4: Agentic AI
+
+- Specialized operational agents.
+- Multi-agent orchestration.
+- Human approval workflows.
+- Automated monitoring.
+- Controlled execution of business actions.
+
+## AI governance requirements
+
+- Tenant-aware retrieval.
+- Permission-aware tool execution.
+- Prompt injection protection.
+- Model output validation.
+- Audit logs.
+- Human approval for critical operations.
+- Model performance evaluation.
+- Data privacy controls.
+- Local inference options where practical.
+- AI cost monitoring.
+
+Do not introduce complex AI systems before the underlying transactional data is reliable.
+
+---
+
+# 10. Product Development Roadmap
+
+## Phase 0 — Repository audit
+
+- Inspect all existing microservices.
+- Document actual architecture.
+- Identify implemented business domains.
+- Identify incomplete workflows.
+- Identify technical debt.
+- Verify deployment readiness.
+- Verify security.
+- Verify existing AI capabilities.
+- Establish the current development baseline.
+
+## Phase 1 — Core product stabilization
+
+Priority: P0.
+
+- Authentication and authorization.
+- Organization management.
+- Inventory management.
+- Warehouse management.
+- Stock movement tracking.
+- Order management.
+- Transaction correctness.
+- Basic analytics.
+- Automated tests.
+- Database migrations.
+- Reliable Kafka workflows.
+
+Exit criteria:
+
+A business can reliably perform its essential daily inventory and warehouse operations.
+
+## Phase 2 — Open-source release
+
+Priority: P0.
+
+- Docker Compose deployment.
+- Secure configuration.
+- Documentation.
+- Backup and restore.
+- Sample data.
+- Versioned releases.
+- CI/CD.
+- Licence selection.
+- Public repository preparation.
+
+Exit criteria:
+
+An independent business can install, configure and operate Inventendo without assistance from the original developer.
+
+## Phase 3 — Mobile warehouse operations
+
+Priority: P1.
+
+- React Native application.
+- Authentication.
+- Inventory lookup.
+- Barcode scanning.
+- Goods receiving.
+- Stock counting.
+- Picking and packing.
+- Stock transfers.
+- Push notifications.
+- Offline synchronization.
+
+Exit criteria:
+
+Warehouse employees can complete essential operational tasks through Android devices.
+
+## Phase 4 — Commercial pilot
+
+Priority: P1.
+
+- Customer discovery.
+- Real business onboarding.
+- Data migration.
+- Operational feedback.
+- Usability improvements.
+- Support processes.
+- Pricing validation.
+- First paid implementations.
+
+Exit criteria:
+
+At least one business is willing to pay for the product, hosting, implementation or support.
+
+## Phase 5 — Managed cloud
+
+Priority: P1.
+
+- Tenant provisioning.
+- Subscription billing.
+- Automated deployment.
+- Managed backups.
+- Monitoring.
+- Customer administration.
+- Usage tracking.
+- Cost optimization.
+
+## Phase 6 — AI intelligence
+
+Priority: P2.
+
+- Reliable analytics data pipelines.
+- Demand forecasting.
+- Anomaly detection.
+- Inventory optimization.
+- Explainable AI recommendations.
+- Business intelligence assistant.
+
+## Phase 7 — Logistics and integrations
+
+Priority: P2.
+
+- Shipment management.
+- Driver application.
+- Transportation management.
+- ERP integrations.
+- Accounting integrations.
+- E-commerce integrations.
+- External developer APIs.
+
+## Phase 8 — Enterprise ecosystem
+
+Priority: P3.
+
+- Enterprise SSO.
+- Advanced security.
+- Enterprise support.
+- Advanced AI agents.
+- Partner programmes.
+- Integration marketplace.
+- International expansion.
+- Industry-specific extensions.
+
+---
+
+# 11. Five-Year Strategic Roadmap
+
+| Period | Strategic objective |
+|---|---|
+| Year 1 | Open-source core, mobile WMS and initial paying customers |
+| Year 2 | Managed cloud, procurement and business integrations |
+| Year 3 | AI intelligence, logistics and enterprise expansion |
+| Year 4 | Partner ecosystem, plugin SDK and marketplace |
+| Year 5 | International enterprise supply chain platform |
+
+This roadmap is aspirational and must be revised based on customer demand, available resources and commercial traction.
+
+---
+
+# 12. First 90-Day Execution Plan
+
+| Period | Deliverable |
+|---|---|
+| Days 1–15 | Repository audit and 15–20 customer discovery interviews |
+| Days 16–30 | Prioritized product requirements and architecture stabilization |
+| Days 31–45 | Core workflows, security and self-hosted deployment |
+| Days 46–60 | Community release, documentation and product demo |
+| Days 61–75 | Essential Android warehouse workflows |
+| Days 76–90 | Two or three pilot deployments and paid conversion attempts |
+
+Dates are proposed targets, not verified delivery commitments.
+
+---
+
+# 13. Instructions for Development Agents
+
+## Primary objective
+
+Perform a comprehensive audit of the existing Inventendo codebase against this master product plan.
+
+Determine:
+
+1. What has already been implemented?
+2. What is partially implemented?
+3. What is missing?
+4. What is implemented but not production-ready?
+5. What architectural changes are necessary?
+6. What can be reused?
+7. What should be developed next?
+8. What should be postponed?
+9. What is blocking open-source release?
+10. What is blocking commercial adoption?
+
+## Audit rules
+
+- Inspect actual source code.
+- Inspect frontend and backend repositories.
+- Inspect all microservices.
+- Inspect database schemas and migrations.
+- Inspect Kafka producers and consumers.
+- Inspect Docker and Kubernetes configurations.
+- Inspect authentication and authorization.
+- Inspect API endpoints.
+- Inspect tests.
+- Inspect documentation.
+- Inspect AI-related implementations.
+- Identify dead code and incomplete features.
+- Identify hardcoded credentials without exposing their values.
+- Identify security vulnerabilities.
+- Identify architecture inconsistencies.
+- Do not assume implementation based on filenames.
+- Do not invent missing functionality.
+- Distinguish implemented code from verified runtime behaviour.
+- Do not modify source code during the initial audit.
+- Do not introduce new microservices without justification.
+- Do not execute destructive commands.
+- Do not expose credentials or private business data.
+- Obtain approval before making architectural or licensing changes.
+
+## Feature status classification
+
+Use one of the following:
+
+- IMPLEMENTED AND VERIFIED
+- IMPLEMENTED BUT UNVERIFIED
+- PARTIALLY IMPLEMENTED
+- MISSING
+- BROKEN
+- NEEDS REFACTORING
+- NOT APPLICABLE
+- DEFERRED
+
+## Priority classification
+
+- P0: Blocks production or open-source release.
+- P1: Required for initial commercial adoption.
+- P2: Important product expansion.
+- P3: Long-term ecosystem development.
+
+---
+
+# 14. Required Agent Audit Reports
+
+## Report A — Existing architecture
+
+Document:
+
+- Existing microservices.
+- Responsibilities.
+- Technologies.
+- API endpoints.
+- Database ownership.
+- Kafka topics.
+- Producers and consumers.
+- Service dependencies.
+- External integrations.
+- Deployment topology.
+- Security boundaries.
+
+Include an architecture diagram based on the actual repository.
+
+## Report B — Feature gap analysis
+
+Use the following structure:
+
+| Product module | Feature | Current status | Code evidence | Missing work | Priority |
+|---|---|---|---|---|---|
+| Core | Inventory management | TBD | File paths | TBD | P0 |
+| WMS | Barcode scanning | TBD | File paths | TBD | P1 |
+| Intelligence | Demand forecasting | TBD | File paths | TBD | P2 |
+| Mobile | Android application | TBD | File paths | TBD | P1 |
+| Connect | ERP integrations | TBD | File paths | TBD | P2 |
+
+Expand this table to cover all relevant features in this document.
+
+## Report C — Production readiness assessment
+
+Evaluate each area:
+
+- Functional completeness.
+- Architecture.
+- Security.
+- Inventory consistency.
+- Event reliability.
+- Database design.
+- Testing.
+- Deployment.
+- Observability.
+- Documentation.
+- Mobile readiness.
+- Open-source readiness.
+- Commercial readiness.
+- AI readiness.
+
+Provide evidence-backed scores from 0–100 for each category.
+
+Explain the scoring methodology. Mark areas with insufficient evidence as unverified rather than assigning arbitrary scores.
+
+## Report D — Technical debt register
+
+For each issue, provide:
+
+- Issue description.
+- Affected service.
+- File path.
+- Business impact.
+- Technical impact.
+- Severity.
+- Recommended resolution.
+- Dependencies.
+- Estimated implementation effort.
+- Acceptance criteria.
+
+## Report E — Next development sprint
+
+Recommend the next development sprint based on actual repository findings.
+
+For every task, provide:
+
+- Task identifier.
+- Task title.
+- Business objective.
+- Technical requirements.
+- Affected services.
+- Dependencies.
+- Priority.
+- Estimated effort.
+- Acceptance criteria.
+- Required tests.
+
+Separate immediate development tasks from long-term product ideas.
+
+## Report F — Product direction assessment
+
+Answer:
+
+- Is Inventendo currently an inventory platform, WMS, supply chain platform or analytics platform?
+- Which product modules are closest to completion?
+- Which customer workflows are currently usable?
+- Can a business deploy it independently?
+- Can it support multiple businesses securely?
+- Can the existing backend support React Native?
+- Is it ready for open-source release?
+- Is it ready for commercial pilot deployment?
+- What are the five biggest development blockers?
+- What is the shortest credible path to a paying customer?
+- Which proposed features should be postponed?
+
+---
+
+# 15. Required Documentation Outputs
+
+After completing the audit, propose generating the following files:
+
+    docs/
+    ├── strategy/
+    │   ├── INVENTENDO_MASTER_PLAN.md
+    │   ├── BUSINESS_MODEL.md
+    │   ├── PRODUCT_ECOSYSTEM.md
+    │   └── PRODUCT_ROADMAP.md
+    ├── architecture/
+    │   ├── CURRENT_ARCHITECTURE.md
+    │   ├── TARGET_ARCHITECTURE.md
+    │   ├── MICROSERVICES_MAP.md
+    │   ├── EVENT_CATALOG.md
+    │   └── DATABASE_ARCHITECTURE.md
+    ├── audits/
+    │   ├── FEATURE_GAP_ANALYSIS.md
+    │   ├── PRODUCTION_READINESS.md
+    │   ├── SECURITY_AUDIT.md
+    │   └── TECHNICAL_DEBT.md
+    ├── development/
+    │   ├── DEVELOPMENT_BACKLOG.md
+    │   ├── NEXT_SPRINT.md
+    │   └── DEVELOPMENT_STATUS.md
+    └── deployment/
+        ├── SELF_HOSTING_GUIDE.md
+        ├── DOCKER_DEPLOYMENT.md
+        └── BACKUP_RESTORE.md
+
+Do not overwrite existing documentation without inspecting and reconciling its contents.
+
+---
+
+# 16. Strategic Development Constraints
+
+Inventendo must avoid:
+
+- Building every product module simultaneously.
+- Creating unnecessary microservices.
+- Introducing Kubernetes as a mandatory requirement for small deployments.
+- Adding AI features without sufficient business data.
+- Premature enterprise complexity.
+- Duplicating backend functionality for mobile.
+- Building a complete ERP before validating supply chain demand.
+- Charging customers before establishing reliable product workflows.
+- Prioritizing architectural sophistication over business usability.
+
+The development priority should remain:
+
+**Reliable core operations → Self-hosted deployment → Mobile warehouse operations → Paying customers → Managed cloud → AI intelligence → Enterprise ecosystem.**
+
+# End of Master Plan

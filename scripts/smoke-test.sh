@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# End-to-end check of the running stack through the API gateway: stock reservations, cancellation,
+# shipping via Kafka (order → movement → inventory), purchase-order receiving and CSV export.
+# Exits non-zero if any check fails. Used by CI after `docker compose up`.
+#
+#   ./scripts/smoke-test.sh
+source "$(dirname "$0")/lib.sh"
+
+FAILED=0
+pass() { echo "  PASS  $1"; }
+fail() { echo "  FAIL  $1"; FAILED=1; }
+check() { # check "description" actual expected
+  if [[ "$2" == "$3" ]]; then pass "$1"; else fail "$1 (expected $3, got $2)"; fi
+}
+# eventually "description" expected command...  (retries for up to 60 s; for Kafka-driven effects)
+eventually() {
+  local desc="$1" expected="$2"; shift 2
+  local actual=""
+  for _ in $(seq 1 30); do
+    actual=$("$@" 2>/dev/null || true)
+    [[ "$actual" == "$expected" ]] && { pass "$desc"; return 0; }
+    sleep 2
+  done
+  fail "$desc (expected $expected, got $actual)"
+}
+
+wait_for_api
+RUN=$(date +%s)
+echo "Setting up a throwaway business ..."
+create_business "Smoke Test $RUN" "smoke+$RUN@example.com" "Smoke@12345"
+WH=$(create_warehouse "SMK-$RUN" "Smoke Warehouse" "Thane")
+SKU="SMK-$RUN"
+PID=$(create_item "$SKU" "Smoke item" 10 2 100 50.00 "$WH" "Smoke Warehouse" Test)
+
+order() { # order QTY → prints order JSON (and sets HTTP_STATUS)
+  api POST /api/orders "{\"customerId\":1,\"customerName\":\"Smoke\",\"shippingAddress\":\"Thane\",\"items\":[{\"productId\":$PID,\"quantity\":$1}]}"
+}
+
+echo "Reservations"
+O1=$(order 3); status; check "order is created" "$HTTP_STATUS" "201"
+O1_ID=$(json_get "$O1" id)
+check "order is confirmed" "$(json_get "$O1" status)" "CONFIRMED"
+check "3 units reserved" "$(item_field "$SKU" reservedQuantity)" "3"
+check "7 units available" "$(item_field "$SKU" availableQuantity)" "7"
+
+order 50 >/dev/null; status; check "ordering more than available is rejected (409)" "$HTTP_STATUS" "409"
+check "rejected order reserves nothing" "$(item_field "$SKU" reservedQuantity)" "3"
+
+echo "Cancellation returns stock without deducting it"
+api_ok DELETE "/api/orders/$O1_ID" >/dev/null
+check "reservation released" "$(item_field "$SKU" reservedQuantity)" "0"
+check "on-hand unchanged after cancel" "$(item_field "$SKU" quantity)" "10"
+api DELETE "/api/orders/$O1_ID" >/dev/null; status
+check "cancelling twice is rejected (409)" "$HTTP_STATUS" "409"
+check "second cancel changes nothing" "$(item_field "$SKU" quantity)" "10"
+
+echo "Shipping (order → movement → inventory over Kafka)"
+O2=$(order 4); O2_ID=$(json_get "$O2" id)
+api_ok PUT "/api/orders/$O2_ID/status?status=PROCESSING" >/dev/null
+eventually "shipped units leave on-hand stock" "6" item_field "$SKU" quantity
+eventually "reservation consumed" "0" item_field "$SKU" reservedQuantity
+api PUT "/api/orders/$O2_ID/status?status=SHIPPED" >/dev/null; status
+check "PROCESSING → SHIPPED allowed" "$HTTP_STATUS" "200"
+sleep 5
+check "no double deduction after SHIPPED" "$(item_field "$SKU" quantity)" "6"
+api DELETE "/api/orders/$O2_ID" >/dev/null; status
+check "shipped order cannot be cancelled (409)" "$HTTP_STATUS" "409"
+
+echo "Purchase order and goods receiving"
+SUP=$(api_ok POST /api/v1/suppliers "{\"code\":\"SUP-$RUN\",\"name\":\"Smoke Supplier\"}")
+PO=$(api_ok POST /api/v1/purchase-orders "{\"supplierId\":$(json_get "$SUP" id),\"warehouseId\":\"$WH\",\"lines\":[{\"sku\":\"$SKU\",\"quantity\":20,\"unitCost\":40}]}")
+PO_ID=$(json_get "$PO" id); LINE=$(json_get "$PO" lines.0.id); PO_NO=$(json_get "$PO" poNumber)
+check "purchase order starts as draft" "$(json_get "$PO" status)" "DRAFT"
+api POST "/api/v1/purchase-orders/$PO_ID/receive" "{\"lines\":[{\"lineId\":$LINE,\"quantity\":1}]}" >/dev/null; status
+check "cannot receive against a draft (409)" "$HTTP_STATUS" "409"
+api_ok POST "/api/v1/purchase-orders/$PO_ID/submit" >/dev/null
+RECEIPT="{\"receiptKey\":\"smoke-$RUN\",\"lines\":[{\"lineId\":$LINE,\"quantity\":15,\"batchNumber\":\"B-$RUN\",\"expiryDate\":\"2030-01-31\"}]}"
+R=$(api_ok POST "/api/v1/purchase-orders/$PO_ID/receive" "$RECEIPT")
+check "partial receipt" "$(json_get "$R" status)" "PARTIALLY_RECEIVED"
+check "received units added to stock" "$(item_field "$SKU" quantity)" "21"
+api_ok POST "/api/v1/purchase-orders/$PO_ID/receive" "$RECEIPT" >/dev/null
+check "same receipt twice adds stock once" "$(item_field "$SKU" quantity)" "21"
+api POST "/api/v1/purchase-orders/$PO_ID/receive" "{\"lines\":[{\"lineId\":$LINE,\"quantity\":6}]}" >/dev/null; status
+check "over-receipt rejected (409)" "$HTTP_STATUS" "409"
+check "batch recorded" "$(json_get "$(api_ok GET "/api/v1/inventory/$SKU/batches")" 0.batchNumber)" "B-$RUN"
+movement_for_po() { api_ok GET /api/v1/movements | python3 -c "import json,sys; print(sum(1 for m in json.load(sys.stdin) if m.get('referenceNumber')=='$PO_NO' and m.get('movementType')=='IN'))"; }
+eventually "goods receipt recorded as IN movement" "1" movement_for_po
+
+echo "CSV export"
+CSV=$(curl -sS "$API/api/v1/inventory/export" -H "Authorization: Bearer $TOKEN" -H "X-Tenant-Id: $TENANT")
+if grep -q "^$SKU,Smoke item" <<<"$CSV"; then pass "export contains the product"; else fail "export contains the product"; fi
+
+echo
+if [[ $FAILED -eq 0 ]]; then echo "All smoke checks passed."; else echo "Some smoke checks FAILED."; exit 1; fi

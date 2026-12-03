@@ -1,3 +1,4 @@
+import PricingPage from "@/pages/PricingPage";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -22,6 +23,8 @@ import BillingPage from "./pages/dashboard/BillingPage";
 import MarketplaceBillingPage from "./pages/dashboard/MarketplaceBillingPage";
 import SettingsPage from "./pages/dashboard/SettingsPage";
 import AlertsPage from "./pages/dashboard/AlertsPage";
+import SuppliersPage from "./pages/dashboard/SuppliersPage";
+import PurchaseOrdersPage from "./pages/dashboard/PurchaseOrdersPage";
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import AdminTenantsPage from "./pages/admin/AdminTenantsPage";
 import AdminUsersPage from "./pages/admin/AdminUsersPage";
@@ -36,7 +39,7 @@ const queryClient = new QueryClient();
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
-    <ThemeProvider defaultTheme="system" storageKey="inventory-theme" attribute="class">
+    <ThemeProvider defaultTheme="light" storageKey="inventory-theme" attribute="class">
       <AuthProvider>
         <TooltipProvider>
         <Toaster />
@@ -44,6 +47,7 @@ const App = () => (
         <BrowserRouter>
           <Routes>
             <Route path="/" element={<Index />} />
+            <Route path="/pricing" element={<PricingPage />} />
             <Route path="/about" element={<AboutUsPage />} />
             <Route path="/contact" element={<ContactUsPage />} />
             <Route path="/login" element={<LoginPage />} />
@@ -54,6 +58,8 @@ const App = () => (
             <Route element={<ProtectedRoute allowedRoles={["tenant"]} />}>
               <Route path="/dashboard" element={<DashboardHome />} />
               <Route path="/dashboard/inventory" element={<InventoryPage />} />
+              <Route path="/dashboard/suppliers" element={<SuppliersPage />} />
+              <Route path="/dashboard/purchase-orders" element={<PurchaseOrdersPage />} />
               <Route path="/dashboard/orders" element={<OrdersPage />} />
               <Route path="/dashboard/warehouses" element={<WarehousesPage />} />
               <Route path="/dashboard/movements" element={<MovementsPage />} />
@@ -71,6 +77,8 @@ const App = () => (
               <Route path="/admin/users" element={<AdminUsersPage />} />
               <Route path="/admin/agents" element={<AdminAgentsPage />} />
               <Route path="/admin/inventory" element={<InventoryPage />} />
+              <Route path="/admin/suppliers" element={<SuppliersPage />} />
+              <Route path="/admin/purchase-orders" element={<PurchaseOrdersPage />} />
               <Route path="/admin/orders" element={<OrdersPage />} />
               <Route path="/admin/warehouses" element={<WarehousesPage />} />
               <Route path="/admin/movements" element={<MovementsPage />} />

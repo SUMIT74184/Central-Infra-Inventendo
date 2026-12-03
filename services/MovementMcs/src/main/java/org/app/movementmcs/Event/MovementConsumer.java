@@ -48,7 +48,8 @@ public class MovementConsumer {
                 .quantity(event.getQuantity())
                 .referenceNumber(event.getOrderId())
                 .performedBy(event.getPerformedBy() != null ? event.getPerformedBy() : "SYSTEM")
-                .idempotencyKey("RES-" + event.getOrderId() + "-" + event.getProductId())
+                .idempotencyKey("RES-" + (event.getIdempotencyKey() != null ? event.getIdempotencyKey()
+                        : event.getOrderId() + "-" + event.getProductId() + "-" + event.getReservedAt()))
                 .status(StockMovement.MovementStatus.COMPLETED)
                 .createdAt(LocalDateTime.now())
                 .build();
@@ -65,22 +66,12 @@ public class MovementConsumer {
             }
     )
     public void handleInventoryReleased(InventoryReleasedEvent event) {
-        log.info("Processing movement for order: {}", event.getOrderId());
-
-        StockMovement movement = StockMovement.builder()
-                .tenantId(event.getTenantId())
-                .productId(event.getProductId())
-                .warehouseId(event.getWarehouseId())
-                .movementType(StockMovement.MovementType.IN) // 'IN' because stock is returning
-                .quantity(event.getQuantity())
-                .referenceNumber(event.getOrderId())
-                .reason(event.getReason())
-                .idempotencyKey("REL-" + event.getOrderId())
-                .status(StockMovement.MovementStatus.COMPLETED)
-                .createdAt(LocalDateTime.now())
-                .build();
-
-        movementRepository.save(movement);
+        // "inventory-released" = shipped units left stock. That shipment is already recorded as an OUT
+        // movement when this service handles the order's status change (it is what triggers the
+        // deduction), so recording it again here would duplicate it. (It used to be stored as an IN
+        // movement with a null performed_by, which failed on every event.)
+        log.info("Movement: inventory released {} units of product {} (tenant {}); OUT movement already recorded",
+                event.getQuantity(), event.getProductId(), event.getTenantId());
     }
 
     /**
@@ -120,8 +111,58 @@ public class MovementConsumer {
         }
     }
 
+    /**
+     * Goods received against a purchase order (published by the inventory service after the stock
+     * was added). Recorded as an IN movement; the receipt key makes redelivery harmless.
+     */
     @KafkaListener(
-            topics = "order-created",
+            topics = "stock-received",
+            groupId = "movement-stock-received-group",
+            properties = {
+                "spring.json.use.type.headers=false",
+                "spring.json.value.default.type=java.util.HashMap"
+            }
+    )
+    public void handleStockReceived(Map<String, Object> event) {
+        String receiptKey = (String) event.get("receiptKey");
+        String tenantId = (String) event.get("tenantId");
+        if (receiptKey == null || tenantId == null || !(event.get("productId") instanceof Number productId)
+                || !(event.get("quantity") instanceof Number quantity)) {
+            throw new IllegalArgumentException("Malformed stock-received event: " + event);
+        }
+        String idempotencyKey = "RCV-" + tenantId + "-" + receiptKey;
+        if (movementRepository.existsByIdempotencyKey(idempotencyKey)) {
+            log.info("Movement: receipt {} already recorded, skipping", receiptKey);
+            return;
+        }
+        Long warehouseId = 0L;
+        try {
+            warehouseId = Long.valueOf(String.valueOf(event.get("warehouseId")));
+        } catch (NumberFormatException ignored) {
+            // inventory stores warehouse ids as strings; non-numeric ids are kept on the reason line
+        }
+        String batch = event.get("batchNumber") != null ? " batch " + event.get("batchNumber") : "";
+        StockMovement movement = StockMovement.builder()
+                .tenantId(tenantId)
+                .productId(productId.longValue())
+                .warehouseId(warehouseId)
+                .movementType(StockMovement.MovementType.IN)
+                .quantity(quantity.intValue())
+                .unitPrice(event.get("unitCost") != null ? new java.math.BigDecimal(String.valueOf(event.get("unitCost"))) : null)
+                .toLocation(String.valueOf(event.get("warehouseId")))
+                .reason("Goods received" + batch)
+                .referenceNumber((String) event.get("poNumber"))
+                .performedBy(event.get("receivedBy") != null ? String.valueOf(event.get("receivedBy")) : "SYSTEM")
+                .idempotencyKey(idempotencyKey)
+                .status(StockMovement.MovementStatus.COMPLETED)
+                .createdAt(LocalDateTime.now())
+                .build();
+        movementRepository.save(movement);
+        log.info("Movement: recorded IN movement for receipt {} ({} x SKU {})", receiptKey, quantity, event.get("sku"));
+    }
+
+    @KafkaListener(
+            topics = "order-status-changed",
             groupId = "movement-order-status-group",
             properties = {
                 "spring.json.use.type.headers=false",

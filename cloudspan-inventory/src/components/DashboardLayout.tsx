@@ -1,3 +1,4 @@
+import { ModeToggle } from "@/components/ModeToggle";
 import React, { useState, useEffect } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import useAuthStore from "@/stores/authStore";
@@ -26,13 +27,14 @@ import {
   Bot,
   Crown,
   Globe,
+  ClipboardList,
+  Truck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import GlobalSearch from "@/components/GlobalSearch";
 import apiClient from "@/api/client";
 import { toast } from "sonner";
-import { ModeToggle } from "@/components/ModeToggle";
 import PlatformBanner from "@/components/PlatformBanner";
 
 interface DashboardLayoutProps {
@@ -42,6 +44,8 @@ interface DashboardLayoutProps {
 const tenantNavItems = [
   { label: "Dashboard", path: "/dashboard", icon: LayoutDashboard },
   { label: "Inventory", path: "/dashboard/inventory", icon: Package },
+  { label: "Purchase Orders", path: "/dashboard/purchase-orders", icon: ClipboardList },
+  { label: "Suppliers", path: "/dashboard/suppliers", icon: Truck },
   { label: "Orders", path: "/dashboard/orders", icon: ShoppingCart },
   { label: "Warehouses", path: "/dashboard/warehouses", icon: Warehouse },
   { label: "Movements", path: "/dashboard/movements", icon: ArrowLeftRight },
@@ -56,6 +60,8 @@ const adminNavItems = [
   { label: "Analytics", path: "/admin/analytics", icon: BarChart3 },
   { label: "Tenants", path: "/admin/tenants", icon: Building2 },
   { label: "All Inventory", path: "/admin/inventory", icon: Package },
+  { label: "Purchase Orders", path: "/admin/purchase-orders", icon: ClipboardList },
+  { label: "Suppliers", path: "/admin/suppliers", icon: Truck },
   { label: "All Orders", path: "/admin/orders", icon: ShoppingCart },
   { label: "All Warehouses", path: "/admin/warehouses", icon: Warehouse },
   { label: "All Movements", path: "/admin/movements", icon: ArrowLeftRight },
@@ -154,7 +160,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
   const badge = roleBadge[user?.role || "tenant"];
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background">
+    <div className="workspace flex h-screen overflow-hidden bg-background">
       {mobileOpen && (
         <div
           className="fixed inset-0 z-40 bg-foreground/20 lg:hidden"
@@ -164,7 +170,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
 
       <aside
         className={`
-          fixed inset-y-0 left-0 z-50 flex flex-col bg-nav transition-all duration-200
+          fixed inset-y-0 left-0 z-50 flex flex-col border-r border-sidebar-border bg-nav transition-all duration-200
           lg:relative lg:z-auto
           ${collapsed ? "w-16" : "w-64"}
           ${mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}
@@ -176,7 +182,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
             <Package className="h-5 w-5 text-primary-foreground" />
           </div>
           {!collapsed && (
-            <span className="text-base font-bold text-primary-foreground truncate">
+            <span className="text-base font-bold text-foreground truncate">
               InventoryOS
             </span>
           )}
@@ -215,10 +221,10 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
         <div className="border-t border-sidebar-border p-3">
           {!collapsed && (
             <div className="mb-2 px-1">
-              <p className="text-sm font-medium text-primary-foreground truncate">
+              <p className="text-sm font-medium text-foreground truncate">
                 {user?.name}
               </p>
-              <p className="text-xs text-nav-foreground/60 truncate">{user?.email}</p>
+              <p className="text-xs text-muted-foreground truncate">{user?.email}</p>
               {user?.tenantName && (
                 <p className="mt-1 text-xs text-nav-active truncate">{user.tenantName}</p>
               )}
@@ -228,7 +234,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
             variant="ghost"
             size="sm"
             onClick={logout}
-            className={`w-full text-nav-foreground hover:text-primary-foreground hover:bg-nav-hover ${collapsed ? "px-2" : "justify-start"}`}
+            className={`w-full text-nav-foreground hover:text-primary hover:bg-nav-hover ${collapsed ? "px-2" : "justify-start"}`}
           >
             <LogOut className="h-4 w-4 shrink-0" />
             {!collapsed && <span className="ml-2">Sign out</span>}
@@ -237,7 +243,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
 
         <button
           onClick={() => setCollapsed(!collapsed)}
-          className="hidden lg:flex h-8 items-center justify-center border-t border-sidebar-border text-nav-foreground hover:text-primary-foreground transition-colors"
+          className="hidden lg:flex h-8 items-center justify-center border-t border-sidebar-border text-nav-foreground hover:text-primary transition-colors"
         >
           {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
         </button>
@@ -259,7 +265,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
               onClick={() => setSearchOpen(true)}
             >
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <div className="w-80 pl-9 h-9 bg-secondary border-0 rounded-md flex items-center text-sm text-muted-foreground select-none">
+              <div className="w-80 pl-9 h-9 bg-background border rounded-md flex items-center text-sm text-muted-foreground select-none">
                 Search inventory, orders, warehouses...
                 <kbd className="ml-auto mr-2 pointer-events-none inline-flex h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground">
                   <span className="text-xs">⌘</span>K
@@ -268,6 +274,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
             </div>
           </div>
           <div className="flex items-center gap-2">
+            <ModeToggle />
             {(user?.role === "admin" || user?.role === "super_admin") && tenants.length > 0 && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -336,7 +343,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
               </DropdownMenuContent>
             </DropdownMenu>
             
-            <ModeToggle />
+
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-sm font-medium text-primary-foreground focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2">

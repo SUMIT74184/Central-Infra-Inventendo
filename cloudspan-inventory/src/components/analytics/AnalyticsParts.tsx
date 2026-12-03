@@ -72,14 +72,14 @@ export const EmptyChart: React.FC<{ message: string; height?: number }> = ({ mes
 
 // Shared chart styling (matches the existing dashboard charts)
 export const CHART = {
-  grid: "hsl(215, 20%, 20%)",
-  tick: { fontSize: 12, fill: "hsl(215, 15%, 55%)" },
-  tooltip: { backgroundColor: "hsl(215, 28%, 14%)", border: "1px solid hsl(215, 20%, 25%)", borderRadius: "8px", color: "#fff" },
-  primary: "hsl(212, 100%, 47%)",
+  grid: "hsl(var(--border))",
+  tick: { fontSize: 12, fill: "hsl(var(--muted-foreground))" },
+  tooltip: { backgroundColor: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: "8px", color: "hsl(var(--popover-foreground))" },
+  primary: "hsl(var(--primary))",
   success: "hsl(142, 71%, 45%)",
   warning: "hsl(38, 92%, 50%)",
   danger: "hsl(0, 72%, 51%)",
-  series: ["hsl(212, 100%, 47%)", "hsl(142, 71%, 45%)", "hsl(38, 92%, 50%)", "hsl(270, 60%, 60%)", "hsl(0, 72%, 51%)", "hsl(190, 80%, 45%)", "hsl(215, 15%, 55%)"],
+  series: ["hsl(var(--primary))", "#5278ae", "#69924f", "#7463a3", "#8a792e", "#398793", "#626f76"],
 };
 
 /** Percentage change as a short label; "new" when there was nothing before. */

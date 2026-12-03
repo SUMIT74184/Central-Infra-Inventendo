@@ -16,7 +16,9 @@ import java.math.BigDecimal;
 
 
 @Entity
-@Table(name="Inventory",indexes = {
+@Table(name="Inventory",
+        uniqueConstraints = @UniqueConstraint(name = "uk_inventory_tenant_sku", columnNames = {"tenant_id", "sku"}),
+        indexes = {
         @Index(name = "idx_sku",columnList = "sku"),
         @Index(name = "idx_warehouse",columnList = "warehouse_id")
 })
@@ -31,7 +33,8 @@ public class Inventory {
     @GeneratedValue()
     private Long id;
 
-    @Column(nullable = false,unique = true,length = 100)
+    // Unique per tenant (see @Table), not globally: two businesses may both use "SKU-001".
+    @Column(nullable = false,length = 100)
     private String sku;
 
     @Column(nullable = false)
@@ -80,6 +83,10 @@ public class Inventory {
     private LocalDateTime updatedAt;
 
     private String inventoryStatus;
+
+    /** True while a low-stock alert is outstanding, so the alert fires once per crossing. */
+    @Column(nullable = false)
+    private Boolean lowStockAlerted = false;
 
 
     @Version

@@ -12,10 +12,17 @@ spring:
     password: postgres
     driver-class-name: org.postgresql.Driver
 
+  # Schema is owned by Flyway (src/main/resources/db/migration); Hibernate only validates it.
+  # Databases created earlier by ddl-auto=update are baselined at V1 on first start.
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    baseline-version: 1
+
   jpa:
     hibernate:
-      ddl-auto: update
-    show-sql: true
+      ddl-auto: validate
+    show-sql: false
 
   # Kafka Configuration - Uses the service name 'kafka'
   kafka:

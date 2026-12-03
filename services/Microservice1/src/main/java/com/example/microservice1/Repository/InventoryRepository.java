@@ -4,7 +4,6 @@ import com.example.microservice1.model.Inventory;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
-import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -35,13 +34,15 @@ public interface InventoryRepository extends JpaRepository<Inventory,Long> {
     @Query("SELECT i FROM Inventory i WHERE i.warehouseId = :warehouseId AND i.inventoryStatus = 'ACTIVE'")
     List<Inventory> findActiveByWarehouse(@Param("warehouseId") String warehouseId);
 
-    @Modifying(clearAutomatically = true)
-    @Query("UPDATE Inventory i SET i.reservedQuantity = i.reservedQuantity+ :quantity WHERE i.sku= :sku AND i.quantity - i.reservedQuantity>= :quantity")
-    int reserveStock(@Param("sku") String sku, @Param("quantity") Integer quantity);
+    List<Inventory> findByTenantIdOrderBySkuAsc(String tenantId);
 
-    @Modifying(clearAutomatically = true)
-    @Query("UPDATE Inventory  i SET i.reservedQuantity = i.reservedQuantity - :quantity, i.quantity = i.quantity - :quantity WHERE i.sku=:sku")
-    int releaseStock(@Param("sku") String sku, @Param("quantity") Integer quantity);
+    List<Inventory> findBySkuInAndTenantId(java.util.Collection<String> skus, String tenantId);
+
+    Optional<Inventory> findByIdAndTenantId(Long id, String tenantId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT i FROM Inventory i WHERE i.id = :id AND i.tenantId = :tenantId")
+    Optional<Inventory> findByIdWithLockAndTenantId(@Param("id") Long id, @Param("tenantId") String tenantId);
 
     @Query("SELECT DISTINCT i.tenantId FROM Inventory i")
     List<String> findDistinctTenantIds();

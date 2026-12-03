@@ -1,10 +1,11 @@
 import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Package, Plus, Search, Download, MoreHorizontal, Edit, Trash2, Eye, Copy, Loader2, RefreshCw, Tag, Activity, SlidersHorizontal, Layers } from "lucide-react";
+import { Package, Plus, Search, Download, Upload, MoreHorizontal, Edit, Trash2, Eye, Copy, Loader2, RefreshCw, Tag, Activity, SlidersHorizontal, Layers } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import AddInventoryDialog from "@/components/dialogs/AddInventoryDialog";
 import ExportDialog from "@/components/dialogs/ExportDialog";
+import ImportInventoryDialog from "@/components/dialogs/ImportInventoryDialog";
 import DeleteConfirmDialog from "@/components/dialogs/DeleteConfirmDialog";
 import FilterDropdown from "@/components/dialogs/FilterDropdown";
 import EditInventoryDialog from "@/components/dialogs/EditInventoryDialog";
@@ -43,6 +44,7 @@ const InventoryPage: React.FC = () => {
   const [search, setSearch] = useState("");
   const [addOpen, setAddOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteItem, setDeleteItem] = useState({ name: "", sku: "" });
   const [editOpen, setEditOpen] = useState(false);
@@ -133,6 +135,9 @@ const InventoryPage: React.FC = () => {
               <Trash2 className="h-4 w-4 mr-1" /> Delete ({selected.length})
             </Button>
           )}
+          <Button variant="outline" size="sm" onClick={() => setImportOpen(true)}>
+            <Upload className="h-4 w-4 mr-1" /> Import / Export CSV
+          </Button>
           <Button variant="outline" size="sm" onClick={() => setExportOpen(true)}>
             <Download className="h-4 w-4 mr-1" /> Export
           </Button>
@@ -229,6 +234,7 @@ const InventoryPage: React.FC = () => {
       <AddInventoryDialog open={addOpen} onOpenChange={setAddOpen} />
       <EditInventoryDialog open={editOpen} onOpenChange={setEditOpen} item={editItem} />
       <ViewInventoryDialog open={viewOpen} onOpenChange={setViewOpen} item={viewItem} />
+      <ImportInventoryDialog open={importOpen} onOpenChange={setImportOpen} />
       <ExportDialog open={exportOpen} onOpenChange={setExportOpen} title="Inventory" data={filtered as unknown as Record<string, unknown>[]} />
       <DeleteConfirmDialog 
         open={deleteOpen} 

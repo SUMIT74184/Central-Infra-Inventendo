@@ -6,44 +6,41 @@
 
 @layer base {
   :root {
-    /* AWS-inspired blue theme */
-    --background: 210 20% 98%;
-    --foreground: 215 25% 15%;
+    --background: 60 20% 97%;
+    --foreground: 182 32% 12%;
 
     --card: 0 0% 100%;
-    --card-foreground: 215 25% 15%;
+    --card-foreground: var(--foreground);
 
-    --popover: 0 0% 100%;
-    --popover-foreground: 215 25% 15%;
+    --popover: var(--card);
+    --popover-foreground: var(--foreground);
 
-    /* Primary: AWS-style blue */
-    --primary: 212 100% 40%;
+    --primary: 172 68% 24%;
     --primary-foreground: 0 0% 100%;
 
-    /* Secondary: Light blue-gray */
-    --secondary: 210 25% 95%;
-    --secondary-foreground: 215 25% 15%;
+    --secondary: 155 20% 91%;
+    --secondary-foreground: var(--foreground);
 
-    --muted: 210 20% 96%;
-    --muted-foreground: 215 15% 50%;
+    --muted: 156 14% 92%;
+    --muted-foreground: 174 12% 34%;
 
-    --accent: 212 80% 92%;
-    --accent-foreground: 212 100% 30%;
+    --accent: 158 26% 87%;
+    --accent-foreground: var(--primary);
 
     --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 214 20% 90%;
-    --input: 214 20% 90%;
-    --ring: 212 100% 40%;
+    --border: 165 12% 78%;
+    --input: var(--border);
+    --ring: var(--primary);
 
-    --radius: 0.375rem;
+    --radius: 0.55rem;
 
     /* Custom tokens */
-    --nav-bg: 215 28% 17%;
-    --nav-foreground: 210 20% 85%;
-    --nav-active: 212 100% 50%;
-    --nav-hover: 215 25% 22%;
+    --nav-bg: 158 22% 94%;
+    --nav-foreground: 178 22% 27%;
+    --nav-active: var(--primary);
+    --nav-hover: var(--accent);
 
     --success: 142 71% 40%;
     --success-foreground: 0 0% 100%;
@@ -52,7 +49,7 @@
     --info: 199 89% 48%;
     --info-foreground: 0 0% 100%;
 
-    --gradient-primary: linear-gradient(135deg, hsl(212, 100%, 40%), hsl(212, 80%, 55%));
+    --gradient-primary: linear-gradient(135deg, hsl(var(--primary)), hsl(165 46% 34%));
     --gradient-hero: linear-gradient(135deg, hsl(215, 28%, 17%), hsl(212, 100%, 30%));
     --gradient-surface: linear-gradient(180deg, hsl(210, 20%, 98%), hsl(210, 25%, 95%));
 
@@ -61,45 +58,32 @@
     --shadow-lg: 0 10px 15px -3px hsl(215 25% 15% / 0.08), 0 4px 6px -4px hsl(215 25% 15% / 0.05);
     --shadow-card: 0 1px 3px 0 hsl(215 25% 15% / 0.06), 0 1px 2px -1px hsl(215 25% 15% / 0.06);
 
-    --sidebar-background: 215 28% 17%;
-    --sidebar-foreground: 210 20% 85%;
-    --sidebar-primary: 212 100% 50%;
+    --sidebar-background: var(--nav-bg);
+    --sidebar-foreground: var(--nav-foreground);
+    --sidebar-primary: var(--primary);
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 215 25% 22%;
-    --sidebar-accent-foreground: 210 20% 95%;
-    --sidebar-border: 215 20% 25%;
-    --sidebar-ring: 212 100% 50%;
+    --sidebar-accent: var(--accent);
+    --sidebar-accent-foreground: var(--foreground);
+    --sidebar-border: var(--border);
+    --sidebar-ring: var(--ring);
   }
 
   .dark {
-    --background: 215 28% 10%;
-    --foreground: 210 20% 92%;
-    --card: 215 25% 14%;
-    --card-foreground: 210 20% 92%;
-    --popover: 215 25% 14%;
-    --popover-foreground: 210 20% 92%;
-    --primary: 212 100% 50%;
-    --primary-foreground: 0 0% 100%;
-    --secondary: 215 25% 20%;
-    --secondary-foreground: 210 20% 92%;
-    --muted: 215 25% 18%;
-    --muted-foreground: 215 15% 55%;
-    --accent: 212 80% 20%;
-    --accent-foreground: 212 100% 70%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 215 20% 22%;
-    --input: 215 20% 22%;
-    --ring: 212 100% 50%;
-    --sidebar-background: 215 30% 8%;
-    --sidebar-foreground: 210 20% 80%;
-    --sidebar-primary: 212 100% 55%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 215 25% 15%;
-    --sidebar-accent-foreground: 210 20% 92%;
-    --sidebar-border: 215 20% 15%;
-    --sidebar-ring: 212 100% 55%;
+    --background: 181 19% 9%;
+    --foreground: 162 15% 94%;
+    --card: 179 17% 12%;
+    --primary: 168 48% 64%;
+    --primary-foreground: 178 42% 10%;
+    --secondary: 176 16% 17%;
+    --muted: 177 13% 16%;
+    --muted-foreground: 169 12% 73%;
+    --accent: 173 28% 22%;
+    --border: 176 12% 29%;
+    --nav-bg: 180 20% 11%;
+    --nav-foreground: 165 15% 85%;
+    --sidebar-primary-foreground: var(--primary-foreground);
   }
+
 }
 
 @layer base {
@@ -119,7 +103,7 @@
 
 @layer components {
   .metric-card {
-    @apply bg-card rounded-lg border p-5 transition-all duration-200;
+    @apply bg-card rounded-xl border p-5 transition-all duration-200;
     box-shadow: var(--shadow-card);
   }
 
@@ -151,7 +135,7 @@
   }
 
   .data-table th {
-    @apply border-b px-4 py-3 text-left font-medium text-muted-foreground;
+    @apply border-b bg-secondary/65 px-4 py-3 text-left text-xs font-semibold tracking-wide text-muted-foreground;
   }
 
   .data-table td {
@@ -189,5 +173,37 @@
 
   .shadow-elevated {
     box-shadow: var(--shadow-lg);
+  }
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .animate-marquee,
+  .animate-aurora,
+  .animate-gradient-x,
+  .animate-spin-slow {
+    animation: none !important;
+  }
+}
+
+
+@layer components {
+  .auth-panel {
+    @apply hidden w-5/12 flex-col justify-between gap-12 border-r bg-secondary p-12 lg:flex;
+    background-image: linear-gradient(hsl(var(--primary) / .045) 1px, transparent 1px),
+      linear-gradient(90deg, hsl(var(--primary) / .045) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+
+  .workspace main h1 {
+    @apply text-3xl font-medium tracking-tight;
+  }
+
+  .workspace main h1 > svg {
+    @apply text-primary;
   }
 }

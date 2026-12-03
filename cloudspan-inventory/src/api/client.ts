@@ -2,8 +2,15 @@ import axios from 'axios';
 import { useAuthStore } from '../stores/authStore';
 import { useApiQuotaStore } from '../stores/apiQuotaStore';
 
+/**
+ * Where the API gateway is reached.
+ * - `npm run dev`: defaults to http://localhost:8000 (gateway published by docker compose).
+ * - Docker image: built with VITE_API_BASE_URL="" so calls go to the same origin and nginx proxies them.
+ */
+export const API_BASE_URL: string = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000';
+
 const apiClient = axios.create({
-  baseURL: 'http://localhost:8000',
+  baseURL: API_BASE_URL,
   headers: {
     'Content-Type': 'application/json',
   },

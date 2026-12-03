@@ -38,7 +38,7 @@ public class InventoryConsumer {
      * When payment fails, release the reserved stock.
      */
     @KafkaListener(topics = "payment-failed", groupId = "inventory-payment-failed-group")
-    public void handlePaymentFailed(String paymentEvent) {
+    public void handlePaymentFailed(java.util.Map<String, Object> paymentEvent) {
         log.info("Inventory: Received payment-failed event: {}", paymentEvent);
         // Parse orderId from the payment event and release stock
         // In production, deserialize to a proper DTO
@@ -46,24 +46,16 @@ public class InventoryConsumer {
     }
 
     /**
-     * When stock is physically moved (warehouse transfer), adjust inventory levels.
+     * Outbound shipment recorded by the movement service: reserved stock leaves the warehouse.
+     * Idempotent per eventId. Failures are not swallowed: the error handler retries and then
+     * sends the record to "stock-moved.DLT" so no deduction is silently lost.
      */
     @KafkaListener(topics = "stock-moved", groupId = "inventory-stock-moved-group")
     public void handleStockMoved(java.util.Map<String, Object> event) {
-        log.info("Inventory: Received stock-moved event");
-        String tenantId = (String) event.get("tenantId");
-        String sku = (String) event.get("sku");
-        Integer quantity = event.get("quantity") != null ? ((Number) event.get("quantity")).intValue() : 0;
-        String movementType = (String) event.get("movementType");
-
-        if ("OUT".equals(movementType) && sku != null && tenantId != null) {
-            log.info("Inventory: Deducting {} units for SKU: {} (Tenant: {})", quantity, sku, tenantId);
-            try {
-                inventoryService.releaseReservedStock(sku, quantity, tenantId);
-                log.info("Inventory: Successfully deducted stock for SKU: {}", sku);
-            } catch (Exception e) {
-                log.error("Inventory: Failed to deduct stock for SKU: {}", sku, e);
-            }
+        boolean applied = inventoryService.applyStockMoved(event);
+        if (applied) {
+            log.info("Inventory: applied stock-moved {} for SKU {} (tenant {})",
+                    event.get("eventId"), event.get("sku"), event.get("tenantId"));
         }
     }
 }

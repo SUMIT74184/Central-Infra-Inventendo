@@ -17,10 +17,14 @@ public class OrderConsumer {
 
     private final OrderService orderService;
 
+    /**
+     * Inventory publishes this when shipped units leave stock. It carries no order id and is
+     * informational here; order status is driven by the order's own status changes.
+     * (Previously this called updateOrderStatus(null, "RELEASED"), which failed on every event.)
+     */
     @KafkaListener(topics = "inventory-released", groupId = "order-release-group")
-    public void handleInventoryReleased(InventoryReleasedEvent event) {
-        log.info("Order: Stock released for order {}", event.getOrderId());
-        orderService.updateOrderStatus(event.getOrderId(), "RELEASED", event.getTenantId());
+    public void handleInventoryReleased(Map<String, Object> event) {
+        log.info("Order: {} units of SKU {} shipped (tenant {})", event.get("quantity"), event.get("sku"), event.get("tenantId"));
     }
 
     @KafkaListener(topics = "inventory-reserved", groupId = "order-reserved-group")

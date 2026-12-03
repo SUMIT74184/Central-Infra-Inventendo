@@ -68,4 +68,13 @@ public class KafkaConfig {
         return new ObjectMapper();
     }
 
+
+    /** Shared topics consumed here, declared at the producers' size so start-up order does not matter. */
+    @Bean
+    public org.springframework.kafka.core.KafkaAdmin.NewTopics billingConsumedTopics() {
+        return new org.springframework.kafka.core.KafkaAdmin.NewTopics(
+                org.springframework.kafka.config.TopicBuilder.name("order-created").partitions(3).replicas(1).build(),
+                org.springframework.kafka.config.TopicBuilder.name("order-cancelled").partitions(3).replicas(1).build(),
+                org.springframework.kafka.config.TopicBuilder.name("stock-moved").partitions(3).replicas(1).build());
+    }
 }

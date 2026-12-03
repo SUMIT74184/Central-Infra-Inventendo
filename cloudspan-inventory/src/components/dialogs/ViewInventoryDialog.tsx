@@ -2,6 +2,34 @@ import React from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { type InventoryItem } from "@/hooks/useInventory";
+import { useSkuBatches } from "@/hooks/useProcurement";
+
+/** Batches/lots received for this SKU through purchase orders (newest first). */
+const BatchHistory: React.FC<{ sku: string }> = ({ sku }) => {
+  const { data: batches = [], isLoading } = useSkuBatches(sku);
+  if (isLoading) return null;
+  if (batches.length === 0) {
+    return <p className="text-xs text-muted-foreground">No goods receipts recorded for this SKU yet.</p>;
+  }
+  const today = new Date().toISOString().slice(0, 10);
+  return (
+    <table className="data-table text-xs">
+      <thead><tr><th>Received</th><th>Batch / lot</th><th>Qty</th><th>Expiry</th></tr></thead>
+      <tbody>
+        {batches.slice(0, 8).map((b) => (
+          <tr key={b.id}>
+            <td>{new Date(b.receivedAt).toLocaleDateString()}</td>
+            <td className="font-mono">{b.batchNumber || "—"}</td>
+            <td>{b.quantity}</td>
+            <td className={b.expiryDate && b.expiryDate < today ? "text-destructive font-medium" : ""}>
+              {b.expiryDate ? new Date(b.expiryDate).toLocaleDateString() : "—"}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+};
 
 interface ViewInventoryDialogProps {
   open: boolean;
@@ -72,6 +100,10 @@ const ViewInventoryDialog: React.FC<ViewInventoryDialogProps> = ({ open, onOpenC
                 <span>{item.reorderLevel} / {item.maxStockLevel}</span>
               </div>
             </div>
+          </div>
+          <div className="border-t pt-4 space-y-2">
+            <span className="text-muted-foreground block text-xs">Received batches</span>
+            <BatchHistory sku={item.sku} />
           </div>
         </div>
         <DialogFooter>

@@ -1,3 +1,4 @@
+import { ModeToggle } from "@/components/ModeToggle";
 import React, { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -7,6 +8,7 @@ import { Package, User, Mail, Lock, Building2, ArrowRight, Loader2, CheckCircle2
 import useAuthStore, { RegisterPayload } from "@/stores/authStore";
 import apiClient from "@/api/client";
 import { toast } from "sonner";
+import { API_BASE_URL } from '@/api/client';
 
 const SignupPage: React.FC = () => {
   const { register, isLoading } = useAuthStore();
@@ -14,7 +16,7 @@ const SignupPage: React.FC = () => {
 
   const handleProviderLogin = (provider: "google" | "facebook") => {
     document.cookie = `oauth_role=${roleToggle}; path=/; max-age=300; SameSite=Lax`;
-    window.location.href = `http://localhost:8000/oauth2/authorization/${provider}`;
+    window.location.href = `${API_BASE_URL}/oauth2/authorization/${provider}`;
   };
 
   const [roleToggle, setRoleToggle] = useState<"tenant" | "admin">("tenant");
@@ -91,7 +93,7 @@ const SignupPage: React.FC = () => {
       <div className="min-h-screen flex items-center justify-center bg-background">
         <div className="text-center space-y-4">
           <CheckCircle2 className="h-16 w-16 text-success mx-auto animate-bounce" />
-          <h2 className="text-2xl font-bold text-foreground">Account Created!</h2>
+          <h2 className="text-3xl font-medium text-foreground">Account Created!</h2>
           <p className="text-muted-foreground">Redirecting you to login…</p>
         </div>
       </div>
@@ -101,30 +103,31 @@ const SignupPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-background flex">
       {/* Left Panel */}
-      <div className="hidden lg:flex flex-col justify-between w-1/2 bg-primary p-12 text-primary-foreground">
+      <div className="auth-panel">
         <div className="flex items-center gap-3">
           <Package className="h-8 w-8" />
-          <span className="text-xl font-bold">CloudSpan Inventory</span>
+          <span className="text-xl font-bold">InventoryOS</span>
         </div>
         <div className="space-y-4">
-          <h1 className="text-4xl font-bold leading-tight">
-            Start managing smarter.
+          <h1 className="text-5xl font-medium tracking-tight leading-tight">
+            Set up your <span className="text-primary">workspace.</span>
           </h1>
-          <p className="text-primary-foreground/70 text-lg">
+          <p className="text-muted-foreground text-lg">
             Create your account and connect your warehouse operations to a powerful multi-tenant inventory platform.
           </p>
         </div>
-        <p className="text-primary-foreground/40 text-sm">© 2024 CloudSpan Inventory OS</p>
+        <p className="text-muted-foreground text-sm">© 2026 InventoryOS</p>
       </div>
 
       {/* Right Panel — Form */}
-      <div className="flex-1 flex items-center justify-center p-8">
-        <div className="w-full max-w-md space-y-6">
-          <div className="text-center space-y-2">
+      <div className="flex-1 flex items-center justify-center px-4 py-8 sm:p-8">
+        <div className="w-full max-w-lg rounded-xl border bg-card p-5 sm:p-8 space-y-6">
+          <div className="flex justify-end"><ModeToggle /></div>
+          <div className="space-y-2">
             <div className="lg:hidden flex justify-center mb-4">
               <Package className="h-10 w-10 text-primary" />
             </div>
-            <h2 className="text-3xl font-bold text-foreground">Create your account</h2>
+            <h2 className="text-3xl font-medium text-foreground">Create your account</h2>
             <p className="text-muted-foreground">Fill in your details to get started</p>
           </div>
 
@@ -279,7 +282,7 @@ const SignupPage: React.FC = () => {
               <div className="w-full border-t" />
             </div>
             <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-background px-2 text-muted-foreground">Or sign up with</span>
+              <span className="bg-card px-2 text-muted-foreground">Or sign up with</span>
             </div>
           </div>
 

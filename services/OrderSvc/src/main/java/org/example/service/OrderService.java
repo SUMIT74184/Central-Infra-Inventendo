@@ -1,28 +1,48 @@
 package org.example.service;
 
-import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.dto.*;
-import org.example.dto.TenantValidationResponse;
 import org.example.exception.InsufficientInventoryException;
+import org.example.exception.InvalidOrderStateException;
 import org.example.exception.OrderNotFoundException;
-import org.example.exception.OrderCancellationException;
 import org.example.model.Order;
+import org.example.model.Order.OrderStatus;
 import org.example.model.OrderItem;
 import org.example.repository.OrderRepository;
-import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.*;
 import java.util.stream.Collectors;
 
+/**
+ * Orders and their stock reservations.
+ *
+ * Lifecycle and stock effect (stock lives in the inventory service):
+ *
+ *   create     → every line is reserved (available stock drops). If any line cannot be reserved,
+ *                the lines already reserved are given back and the order is FAILED.     PENDING → CONFIRMED | FAILED
+ *   PROCESSING → the movement service records an OUT movement per line and inventory deducts
+ *                the shipped units from on-hand and reserved.                          CONFIRMED → PROCESSING
+ *   cancel     → reservations are given back; only before stock has left (PENDING/CONFIRMED).
+ */
 @Service
 @Slf4j
 @RequiredArgsConstructor
 public class OrderService {
+
+    /** Allowed manual status changes. Cancellation has its own path because it must return stock. */
+    static final Map<OrderStatus, Set<OrderStatus>> TRANSITIONS = Map.of(
+            // PENDING only exists while reserving (or for orders that never reserved): it can only be cancelled.
+            OrderStatus.PENDING, EnumSet.of(OrderStatus.CANCELLED),
+            OrderStatus.CONFIRMED, EnumSet.of(OrderStatus.PROCESSING, OrderStatus.SHIPPED, OrderStatus.CANCELLED),
+            OrderStatus.PROCESSING, EnumSet.of(OrderStatus.SHIPPED),
+            OrderStatus.SHIPPED, EnumSet.of(OrderStatus.DELIVERED),
+            OrderStatus.DELIVERED, EnumSet.noneOf(OrderStatus.class),
+            OrderStatus.CANCELLED, EnumSet.noneOf(OrderStatus.class),
+            OrderStatus.FAILED, EnumSet.noneOf(OrderStatus.class));
 
     private final OrderRepository orderRepository;
     private final InventoryClient inventoryClient;
@@ -32,18 +52,17 @@ public class OrderService {
     public OrderResponse createOrder(OrderRequest request, String tenantId) {
         log.info("Creating order for customer: {}", request.getCustomerId());
 
-        // Validate tenant before proceeding
         if (request.getTenantId() != null && !request.getTenantId().isBlank()) {
             TenantValidationResponse tenant = tenantClient.validateTenant(request.getTenantId());
             if (!tenant.isValid()) {
-                throw new RuntimeException(
+                throw new InvalidOrderStateException(
                         "Tenant '" + request.getTenantId() + "' is not active. Status: " + tenant.getStatus());
             }
-            log.info("Tenant validated: {} ({})", tenant.getTenantCode(), tenant.getSubscriptionTier());
         }
 
+        // Price and name come from inventory (tenant-scoped), never from the client.
         List<OrderItem> orderItems = request.getItems().stream()
-                .map(item -> processOrderItem(item))
+                .map(item -> processOrderItem(item, tenantId))
                 .collect(Collectors.toList());
 
         BigDecimal totalAmount = orderItems.stream()
@@ -55,7 +74,7 @@ public class OrderService {
                 .customerId(request.getCustomerId())
                 .customerName(request.getCustomerName())
                 .customerEmail(request.getCustomerEmail())
-                .status(Order.OrderStatus.PENDING)
+                .status(OrderStatus.PENDING)
                 .totalAmount(totalAmount)
                 .shippingAddress(request.getShippingAddress())
                 .billingAddress(request.getBillingAddress())
@@ -65,42 +84,38 @@ public class OrderService {
                 .tenantId(tenantId)
                 .build();
 
-        orderItems.forEach((item -> {
+        orderItems.forEach(item -> {
             item.setOrder(order);
             order.getOrderItems().add(item);
-        }));
+        });
 
         Order savedOrder = orderRepository.save(order);
 
         try {
-            reservedInventory(savedOrder);
-            savedOrder.setStatus(Order.OrderStatus.CONFIRMED);
+            reserveAll(savedOrder);
+        } catch (RuntimeException e) {
+            savedOrder.setStatus(OrderStatus.FAILED);
             orderRepository.save(savedOrder);
-            eventProducer.publishOrderCreatedEvent(
-                    savedOrder.getId(),
-                    savedOrder.getOrderNumber(),
-                    request.getTenantId(),
-                    request.getCustomerId() != null ? request.getCustomerId().toString() : null,
-                    totalAmount);
-        } catch (InsufficientInventoryException e) {
-            savedOrder.setStatus(Order.OrderStatus.FAILED);
-            orderRepository.save(savedOrder);
+            log.warn("Order {} failed: {}", savedOrder.getOrderNumber(), e.getMessage());
             throw e;
         }
+
+        savedOrder.setStatus(OrderStatus.CONFIRMED);
+        orderRepository.save(savedOrder);
+        eventProducer.publishOrderCreatedEvent(savedOrder, toItemEvents(savedOrder));
         return mapToResponse(savedOrder);
     }
 
-    private OrderItem processOrderItem(OrderItemRequest itemRequest) {
-        InventoryResponse inventory = inventoryClient.getInventory(itemRequest.getProductId());
+    private OrderItem processOrderItem(OrderItemRequest itemRequest, String tenantId) {
+        InventoryResponse inventory = inventoryClient.getInventory(itemRequest.getProductId(), tenantId);
 
-        if (!inventory.isInStock() || inventory.getAvailableQuantity() < itemRequest.getQuantity()) {
+        if (inventory.getAvailableQuantity() == null || inventory.getAvailableQuantity() < itemRequest.getQuantity()) {
             throw new InsufficientInventoryException(
-                    "Insufficient inventory for product: " + inventory.getProductName());
+                    "Insufficient inventory for product: " + inventory.getProductName()
+                            + " (requested " + itemRequest.getQuantity() + ", available " + inventory.getAvailableQuantity() + ")");
         }
 
-        BigDecimal totalPrice = inventory.getPrice()
-                .multiply(BigDecimal.valueOf(itemRequest.getQuantity()));
-
+        BigDecimal totalPrice = inventory.getPrice().multiply(BigDecimal.valueOf(itemRequest.getQuantity()));
         return OrderItem.builder()
                 .productId(itemRequest.getProductId())
                 .productName(inventory.getProductName())
@@ -109,42 +124,39 @@ public class OrderService {
                 .unitPrice(inventory.getPrice())
                 .totalPrice(totalPrice)
                 .build();
-
     }
 
-    private void reservedInventory(Order order) {
-        for (OrderItem item : order.getOrderItems()) {
-            boolean reserved = inventoryClient.reserveInventory(
-                    item.getProductId(),
-                    item.getQuantity());
-
-            if (!reserved) {
-                releaseReservedInventory(order);
-                throw new InsufficientInventoryException(
-                        "Failed to reserve inventory for product: " + item.getProductName());
+    /**
+     * Reserves every line. All-or-nothing: if a line fails, the lines reserved so far are given back
+     * before the error is rethrown, so no stock stays locked by a failed order.
+     */
+    private void reserveAll(Order order) {
+        List<OrderItem> reserved = new ArrayList<>();
+        try {
+            for (OrderItem item : order.getOrderItems()) {
+                inventoryClient.reserveInventory(item.getProductId(), item.getQuantity(), order.getTenantId());
+                reserved.add(item);
             }
-
+        } catch (RuntimeException e) {
+            giveBack(order.getTenantId(), reserved);
+            throw e;
         }
     }
 
-    private void releaseReservedInventory(Order order) {
-        order.getOrderItems().forEach(item -> {
+    private void giveBack(String tenantId, List<OrderItem> items) {
+        for (OrderItem item : items) {
             try {
-                inventoryClient.releaseInventory(item.getProductId(), item.getQuantity());
-            } catch (Exception e) {
-                log.error("Error releasing inventory for product:{}", item.getProductId(), e);
+                inventoryClient.cancelReservation(item.getProductId(), item.getQuantity(), tenantId);
+            } catch (RuntimeException e) {
+                // Leaves units reserved until someone corrects it; logged loudly so it can be found.
+                log.error("RESERVATION LEAK: could not give back {} x product {} for tenant {}: {}",
+                        item.getQuantity(), item.getProductId(), tenantId, e.getMessage());
             }
-        });
+        }
     }
 
     public OrderResponse getOrderById(Long id, String tenantId) {
-        Order order = orderRepository.findById(id)
-                .orElseThrow(() -> new OrderNotFoundException("Order not found with id: " + id));
-        
-        if (!order.getTenantId().equals(tenantId)) {
-            throw new OrderNotFoundException("Order not found with id: " + id + " for tenant: " + tenantId);
-        }
-        return mapToResponse(order);
+        return mapToResponse(findForTenant(id, tenantId));
     }
 
     public List<OrderResponse> getAllOrders(String tenantId) {
@@ -167,67 +179,101 @@ public class OrderService {
 
     @Transactional
     public OrderResponse updateOrderStatus(Long id, String status, String tenantId) {
-        Order order = orderRepository.findById(id)
-                .orElseThrow(() -> new OrderNotFoundException("Order not found with id: " + id));
-
-        if (!order.getTenantId().equals(tenantId)) {
-            throw new OrderNotFoundException("Order not found with id: " + id + " for tenant: " + tenantId);
+        OrderStatus newStatus;
+        try {
+            newStatus = OrderStatus.valueOf(status.toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("Unknown order status: " + status);
+        }
+        if (newStatus == OrderStatus.CANCELLED) {
+            cancelOrder(id, tenantId);
+            return getOrderById(id, tenantId);
         }
 
-        Order.OrderStatus newStatus = Order.OrderStatus.valueOf(status.toUpperCase());
+        Order order = findForTenant(id, tenantId);
+        if (order.getStatus() == newStatus) {
+            return mapToResponse(order);
+        }
+        if (!TRANSITIONS.getOrDefault(order.getStatus(), Set.of()).contains(newStatus)) {
+            throw new InvalidOrderStateException(
+                    "Cannot change order " + order.getOrderNumber() + " from " + order.getStatus() + " to " + newStatus);
+        }
+
         order.setStatus(newStatus);
         Order updatedOrder = orderRepository.save(order);
+        eventProducer.publishOrderStatusChangedEvent(updatedOrder, toItemEvents(updatedOrder));
+        return mapToResponse(updatedOrder);
+    }
 
-        List<OrderEventProducer.OrderItemEvent> itemEvents = updatedOrder.getOrderItems().stream()
+    /**
+     * Cancels an order whose stock has not left the warehouse yet and gives its reservations back.
+     * Cancelling twice is rejected, so stock can never be returned twice.
+     */
+    @Transactional
+    public void cancelOrder(Long id, String tenantId) {
+        Order order = findForTenant(id, tenantId);
+        if (order.getStatus() != OrderStatus.PENDING && order.getStatus() != OrderStatus.CONFIRMED) {
+            throw new InvalidOrderStateException("Cannot cancel order " + order.getOrderNumber()
+                    + " in status " + order.getStatus() + (order.getStatus() == OrderStatus.PROCESSING
+                    ? " (stock has already left the warehouse)" : ""));
+        }
+
+        if (order.getStatus() == OrderStatus.CONFIRMED) {
+            returnReservations(order);
+        }
+
+        order.setStatus(OrderStatus.CANCELLED);
+        orderRepository.save(order);
+
+        eventProducer.publishOrderCancelledEvent(order.getId(), order.getOrderNumber(), tenantId, "Customer cancelled");
+    }
+
+    /**
+     * Gives every line's reservation back. If inventory fails part-way, the lines already returned
+     * are reserved again and the error is rethrown: the order stays CONFIRMED with its stock intact,
+     * and the cancellation can simply be retried without returning anything twice.
+     */
+    private void returnReservations(Order order) {
+        List<OrderItem> returned = new ArrayList<>();
+        try {
+            for (OrderItem item : order.getOrderItems()) {
+                inventoryClient.cancelReservation(item.getProductId(), item.getQuantity(), order.getTenantId());
+                returned.add(item);
+            }
+        } catch (RuntimeException e) {
+            for (OrderItem item : returned) {
+                try {
+                    inventoryClient.reserveInventory(item.getProductId(), item.getQuantity(), order.getTenantId());
+                } catch (RuntimeException again) {
+                    log.error("RESERVATION LOST: order {} could not re-reserve {} x product {} after a failed cancel: {}",
+                            order.getOrderNumber(), item.getQuantity(), item.getProductId(), again.getMessage());
+                }
+            }
+            throw e;
+        }
+    }
+
+    private Order findForTenant(Long id, String tenantId) {
+        Order order = orderRepository.findById(id)
+                .orElseThrow(() -> new OrderNotFoundException("Order not found with id: " + id));
+        if (!order.getTenantId().equals(tenantId)) {
+            throw new OrderNotFoundException("Order not found with id: " + id);
+        }
+        return order;
+    }
+
+    private List<OrderEventProducer.OrderItemEvent> toItemEvents(Order order) {
+        return order.getOrderItems().stream()
                 .map(item -> OrderEventProducer.OrderItemEvent.builder()
                         .productId(item.getProductId())
                         .productSku(item.getProductSku())
                         .quantity(item.getQuantity())
                         .build())
                 .collect(Collectors.toList());
-
-        eventProducer.publishOrderStatusChangedEvent(
-                updatedOrder.getId(),
-                updatedOrder.getOrderNumber(),
-                status,
-                updatedOrder.getTenantId(),
-                updatedOrder.getWarehouseId(),
-                itemEvents,
-                updatedOrder.getShippingAddress());
-
-        return mapToResponse(updatedOrder);
-    }
-
-    @Transactional
-    @CacheEvict(value = "orders", key = "#id + '-' + #tenantId")
-    public void cancelOrder(Long id, String tenantId) {
-        Order order = orderRepository.findById(id)
-                .orElseThrow(() -> new OrderNotFoundException("Order not found with id: " + id));
-
-        if (!order.getTenantId().equals(tenantId)) {
-            throw new OrderNotFoundException("Order not found with id: " + id + " for tenant: " + tenantId);
-        }
-
-        if (order.getStatus() == Order.OrderStatus.SHIPPED ||
-                order.getStatus() == Order.OrderStatus.DELIVERED) {
-            throw new OrderCancellationException("Cannot cancel order in status: " + order.getStatus());
-
-        }
-        releaseReservedInventory(order);
-        order.setStatus(Order.OrderStatus.CANCELLED);
-        orderRepository.save(order);
-
-        eventProducer.publishOrderCancelledEvent(
-                order.getId(),
-                order.getOrderNumber(),
-                null,
-                "Customer cancelled");
-
     }
 
     private String generateOrderNumber() {
         return "ORD-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
-
     }
 
     private OrderResponse mapToResponse(Order order) {
@@ -261,7 +307,5 @@ public class OrderService {
                 .unitPrice(item.getUnitPrice())
                 .totalPrice(item.getTotalPrice())
                 .build();
-
     }
-
 }

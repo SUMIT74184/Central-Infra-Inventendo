@@ -1,3 +1,4 @@
+import { ModeToggle } from "@/components/ModeToggle";
 import React, { useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
@@ -5,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Package, Mail, Lock, ArrowRight, Loader2, Shield } from "lucide-react";
+import { API_BASE_URL } from '@/api/client';
 
 // loginWithProvider
 const LoginPage: React.FC = () => {
@@ -47,54 +49,53 @@ const LoginPage: React.FC = () => {
 
   const handleProviderLogin = (provider: "google" | "facebook") => {
     document.cookie = `oauth_role=${roleToggle}; path=/; max-age=300; SameSite=Lax`;
-    window.location.href = `http://localhost:8000/oauth2/authorization/${provider}`;
+    window.location.href = `${API_BASE_URL}/oauth2/authorization/${provider}`;
   };
 
   return (
     <div className="flex min-h-screen">
       {/* Left panel - branding */}
-      <div className="hidden lg:flex lg:w-1/2 bg-gradient-hero flex-col justify-between p-12">
+      <div className="auth-panel">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary">
             <Package className="h-6 w-6 text-primary-foreground" />
           </div>
-          <span className="text-xl font-bold text-primary-foreground">InventoryOS</span>
+          <span className="text-xl font-semibold text-foreground">InventoryOS</span>
         </div>
 
         <div className="space-y-6">
-          <h1 className="text-4xl font-bold leading-tight text-primary-foreground">
-            Enterprise-grade<br />
-            inventory management<br />
-            at any scale.
+          <h1 className="text-5xl font-medium tracking-tight leading-tight text-foreground">
+            Your inventory<br /><span className="text-primary">workspace.</span>
           </h1>
-          <p className="text-lg text-primary-foreground/70 max-w-md">
+          <p className="text-lg text-muted-foreground max-w-md">
             Multi-tenant SaaS platform built to handle millions of SKUs, warehouses,
             and real-time stock movements across your entire supply chain.
           </p>
           <div className="flex gap-8 pt-4">
             <div>
-              <div className="text-3xl font-bold text-primary-foreground">100M+</div>
-              <div className="text-sm text-primary-foreground/60">Items tracked</div>
+              <div className="text-3xl font-semibold text-foreground">100M+</div>
+              <div className="text-sm text-muted-foreground">Items tracked</div>
             </div>
             <div>
-              <div className="text-3xl font-bold text-primary-foreground">99.99%</div>
-              <div className="text-sm text-primary-foreground/60">Uptime SLA</div>
+              <div className="text-3xl font-semibold text-foreground">99.99%</div>
+              <div className="text-sm text-muted-foreground">Uptime SLA</div>
             </div>
             <div>
-              <div className="text-3xl font-bold text-primary-foreground">50ms</div>
-              <div className="text-sm text-primary-foreground/60">Avg response</div>
+              <div className="text-3xl font-semibold text-foreground">50ms</div>
+              <div className="text-sm text-muted-foreground">Avg response</div>
             </div>
           </div>
         </div>
 
-        <p className="text-sm text-primary-foreground/40">
+        <p className="text-sm text-muted-foreground">
           © 2026 InventoryOS. Enterprise inventory infrastructure.
         </p>
       </div>
 
       {/* Right panel - login form */}
-      <div className="flex w-full lg:w-1/2 items-center justify-center p-8 bg-background">
-        <div className="w-full max-w-md space-y-8 animate-fade-in">
+      <div className="flex min-w-0 flex-1 items-center justify-center px-4 py-8 sm:p-8">
+        <div className="w-full max-w-lg rounded-xl border bg-card p-5 sm:p-8 space-y-8 animate-fade-in">
+          <div className="flex justify-end"><ModeToggle /></div>
           <div className="lg:hidden flex items-center gap-3 mb-8">
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary">
               <Package className="h-6 w-6 text-primary-foreground" />
@@ -103,7 +104,7 @@ const LoginPage: React.FC = () => {
           </div>
 
           <div>
-            <h2 className="text-2xl font-bold text-foreground">
+            <h2 className="text-3xl font-medium text-foreground">
               {step === "email" ? "Sign in to your account" : "Enter your password"}
             </h2>
             <p className="mt-2 text-sm text-muted-foreground">
@@ -219,7 +220,7 @@ const LoginPage: React.FC = () => {
               <div className="w-full border-t" />
             </div>
             <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-background px-2 text-muted-foreground">Or continue with</span>
+              <span className="bg-card px-2 text-muted-foreground">Or continue with</span>
             </div>
           </div>
 

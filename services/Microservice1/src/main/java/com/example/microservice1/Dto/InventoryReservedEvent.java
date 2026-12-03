@@ -20,4 +20,6 @@ public class InventoryReservedEvent {
     private Integer quantity;
     private LocalDateTime reservedAt;
     private String performedBy;
+    /** Unique per reservation, so consumers can record it exactly once. */
+    private String idempotencyKey;
 }

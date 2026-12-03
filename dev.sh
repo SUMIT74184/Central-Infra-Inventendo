@@ -8,14 +8,14 @@ usage() {
     echo ""
     echo "Commands:"
     echo "  watch             Start docker compose in watch mode with automatic image pruning"
-    echo "  rebuild <svc>     Compile a service with Maven, rebuild its container, and prune old images"
-    echo "  rebuild-all       Compile all services with Maven, rebuild their containers, and prune old images"
+    echo "  rebuild <svc>     Rebuild a service image from source, restart it, and prune old images"
+    echo "  rebuild-all       Rebuild every image from source, restart, and prune old images"
     echo "  prune             Remove all dangling Docker images to free up space"
     echo "  help              Show this help message"
     echo ""
     echo "Available services:"
     echo "  auth-service, inventory-service, movement-service, order-service,"
-    echo "  tenant-service, warehouse-service, billing-service, alert-service, api-gateway"
+    echo "  tenant-service, warehouse-service, billing-service, alert-service, api-gateway, frontend"
 }
 
 # Resolve directory mapping from service name to maven folder
@@ -30,6 +30,7 @@ get_service_dir() {
         billing-service) echo "services/Billing-Payment" ;;
         alert-service) echo "services/AlertSvc" ;;
         api-gateway) echo "api-gateway" ;;
+        frontend) echo "cloudspan-inventory" ;;
         *) echo "" ;;
     esac
 }
@@ -50,13 +51,7 @@ rebuild_service() {
         exit 1
     fi
     
-    echo "=== Building JAR for $svc in $dir ==="
-    if [ -f "$dir/mvnw" ]; then
-        (cd "$dir" && chmod +x mvnw && ./mvnw clean package -DskipTests)
-    else
-        (cd "$dir" && mvn clean package -DskipTests)
-    fi
-    
+    # Images compile from source (multi-stage Dockerfile), so no local Maven build is needed.
     echo "=== Rebuilding Docker Container for $svc ==="
     docker compose up -d --build "$svc"
     
@@ -88,7 +83,7 @@ case "$CMD" in
         ;;
     rebuild-all)
         echo "=== Compiling and Rebuilding ALL Services ==="
-        services=("auth-service" "inventory-service" "movement-service" "order-service" "tenant-service" "warehouse-service" "billing-service" "alert-service" "api-gateway")
+        services=("auth-service" "inventory-service" "movement-service" "order-service" "tenant-service" "warehouse-service" "billing-service" "alert-service" "api-gateway" "frontend")
         for svc in "${services[@]}"; do
             rebuild_service "$svc"
         done

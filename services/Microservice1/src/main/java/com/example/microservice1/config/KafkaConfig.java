@@ -12,7 +12,8 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.config.ConcurrentKafkaListenerContainerFactory;
 import org.springframework.kafka.config.TopicBuilder;
 import org.springframework.kafka.core.*;
-import org.springframework.kafka.support.serializer.JsonDeserializer;
+import org.springframework.kafka.listener.DefaultErrorHandler;
+import org.springframework.kafka.support.converter.StringJsonMessageConverter;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -39,23 +40,31 @@ public class KafkaConfig {
     }
 
     // --- CONSUMER ---
+    /**
+     * Values are read as plain JSON strings and converted to each listener's parameter type
+     * (Map or DTO) by {@link StringJsonMessageConverter}. Producers in other services put their own
+     * class names in "__TypeId__" headers; those classes do not exist here, so trusting the headers
+     * made those events fail to deserialize.
+     */
     @Bean
-    public ConsumerFactory<String, Object> consumerFactory() {
+    public ConsumerFactory<String, String> consumerFactory() {
         Map<String, Object> config = new HashMap<>();
         config.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
         config.put(ConsumerConfig.GROUP_ID_CONFIG, "inventory-service-group");
-
-        JsonDeserializer<Object> jsonDeserializer = new JsonDeserializer<>();
-        jsonDeserializer.addTrustedPackages("*");
-
-        return new DefaultKafkaConsumerFactory<>(config, new StringDeserializer(), jsonDeserializer);
+        // A new consumer group (or a partition added later) starts at the beginning instead of
+        // skipping events published before it first connected.
+        config.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
+        return new DefaultKafkaConsumerFactory<>(config, new StringDeserializer(), new StringDeserializer());
     }
 
     @Bean
-    public ConcurrentKafkaListenerContainerFactory<String, Object> kafkaListenerContainerFactory() {
-        ConcurrentKafkaListenerContainerFactory<String, Object> factory =
+    public ConcurrentKafkaListenerContainerFactory<String, String> kafkaListenerContainerFactory(
+            DefaultErrorHandler kafkaErrorHandler) {
+        ConcurrentKafkaListenerContainerFactory<String, String> factory =
                 new ConcurrentKafkaListenerContainerFactory<>();
         factory.setConsumerFactory(consumerFactory());
+        factory.setRecordMessageConverter(new StringJsonMessageConverter());
+        factory.setCommonErrorHandler(kafkaErrorHandler);
         return factory;
     }
 
@@ -88,5 +97,11 @@ public class KafkaConfig {
     @Bean
     public NewTopic lowStockAlertTopic() {
         return TopicBuilder.name("low-stock-alert").partitions(3).replicas(1).build();
+    }
+
+    /** Goods received against a purchase order; the movement service records it as an IN movement. */
+    @Bean
+    public NewTopic stockReceivedTopic() {
+        return TopicBuilder.name("stock-received").partitions(3).replicas(1).build();
     }
 }

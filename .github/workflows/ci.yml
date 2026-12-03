@@ -1,0 +1,94 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: ${{ matrix.service }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service:
+          - services/Auth
+          - services/Microservice1
+          - services/MovementMcs
+          - services/OrderSvc
+          - services/TenantMvc
+          - services/WareHousemcs
+          - services/Billing-Payment
+          - services/AlertSvc
+          - api-gateway
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+          cache-dependency-path: ${{ matrix.service }}/pom.xml
+      # Tests use Testcontainers (real PostgreSQL / MySQL / Redis / Redpanda); Docker is preinstalled on the runner.
+      - name: Build and test
+        working-directory: ${{ matrix.service }}
+        run: mvn -B -ntp verify
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports-${{ strategy.job-index }}
+          path: ${{ matrix.service }}/target/surefire-reports
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cloudspan-inventory
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: cloudspan-inventory/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Type check
+        run: npx tsc --noEmit -p tsconfig.app.json
+      - name: Unit tests
+        run: npm test
+      - name: Build
+        run: npm run build
+      # The existing code has lint errors; report them without failing the build until they are fixed.
+      - name: Lint (non-blocking)
+        run: npm run lint
+        continue-on-error: true
+
+  e2e:
+    name: End-to-end (docker compose)
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start the stack
+        run: |
+          cp .env.example .env
+          docker compose up -d --build --wait --wait-timeout 600
+      - name: Smoke test
+        run: ./scripts/smoke-test.sh
+      - name: Seed demo data
+        run: ./scripts/seed-demo.sh
+      - name: Web UI is served
+        run: curl -fsS http://localhost:3000/ | grep -qi '<div id="root"'
+      - name: Service logs
+        if: failure()
+        run: docker compose logs --no-color --tail=300

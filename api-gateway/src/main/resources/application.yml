@@ -45,7 +45,7 @@ spring:
         - id: inventory
           uri: ${INVENTORY_SERVICE_URL:http://inventory-service:8081}
           predicates:
-            - Path=/api/v1/inventory/**
+            - Path=/api/v1/inventory/**,/api/v1/suppliers/**,/api/v1/purchase-orders/**
 
         - id: tenant
           uri: ${TENANT_SERVICE_URL:http://tenant-service:8084}
@@ -71,3 +71,9 @@ spring:
           uri: ${BILLING_SERVICE_URL:http://billing-service:8086}
           predicates:
             - Path=/api/billing/**
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
