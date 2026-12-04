@@ -49,6 +49,7 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final TenantPlanClient tenantPlanClient;
 
     /**
      * Called by Spring Security after OAuth2 provider returns user data.
@@ -76,7 +77,13 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
                 .orElseGet(() -> {
                     // Check if user with this email already exists (they signed up via email/password)
                     return userRepository.findByEmail(email)
-                            .map(existingUser -> linkOAuth2ToExistingUser(existingUser, provider, oauth2Id, profilePicture))
+                            .map(existingUser -> {
+                                if (!emailVerified(provider, attributes)) {
+                                    throw new OAuth2AuthenticationException(new org.springframework.security.oauth2.core.OAuth2Error(
+                                            "email_not_verified"), "Verify your email with " + provider + " first, or sign in with your password.");
+                                }
+                                return linkOAuth2ToExistingUser(existingUser, provider, oauth2Id, profilePicture);
+                            })
                             .orElseGet(() -> createNewOAuth2User(provider, oauth2Id, email, firstName, lastName, profilePicture));
                 });
 
@@ -92,6 +99,7 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
         log.info("Linking OAuth2 account to existing user: email={}, provider={}", user.getEmail(), provider);
         user.setOauth2Id(oauth2Id);
         user.setProvider(provider);
+        user.setEmailVerified(true);
         if (profilePicture != null && user.getProfilePictureUrl() == null) {
             user.setProfilePictureUrl(profilePicture);
         }
@@ -113,37 +121,30 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
     ) {
         log.info("Auto-registering new OAuth2 user: provider={}, email={}", provider, email);
 
-        Set<Role> assignedRoles = Set.of(Role.STAFF);
+        // A first-time social sign-in creates the person's own organisation, exactly like the sign-up form.
+        // Nobody can join an existing organisation this way; its admins add people from the Users page.
+        String orgName = (firstName != null && !firstName.isBlank() ? firstName.trim() + "'s" : email.split("@")[0] + "'s")
+                + " organization";
+        TenantPlanClient.Organization org;
         try {
-            var attrs = org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
-            if (attrs instanceof org.springframework.web.context.request.ServletRequestAttributes) {
-                jakarta.servlet.http.HttpServletRequest request = ((org.springframework.web.context.request.ServletRequestAttributes) attrs).getRequest();
-                jakarta.servlet.http.Cookie[] cookies = request.getCookies();
-                if (cookies != null) {
-                    for (jakarta.servlet.http.Cookie cookie : cookies) {
-                        if ("oauth_role".equals(cookie.getName())) {
-                            if ("admin".equalsIgnoreCase(cookie.getValue())) {
-                                assignedRoles = Set.of(Role.TENANT_ADMIN);
-                            }
-                            break;
-                        }
-                    }
-                }
-            }
-        } catch (Exception e) {
-            log.warn("Failed to retrieve oauth_role cookie: {}", e.getMessage());
+            org = tenantPlanClient.registerOrganization(orgName, email);
+        } catch (SecurityException e) {
+            throw new OAuth2AuthenticationException(new org.springframework.security.oauth2.core.OAuth2Error("signup_closed"), e.getMessage());
         }
+        Set<Role> assignedRoles = Set.of(Role.TENANT_ADMIN);
 
         User user = User.builder()
                 .email(email)
                 .password(passwordEncoder.encode(UUID.randomUUID().toString())) // Random password — OAuth2 users can't login via email/password
                 .firstName(firstName)
                 .lastName(lastName)
-                .tenantId("default") // IMPORTANT: Update this in onboarding flow
+                .tenantId(org.tenantCode())
+                .orgId(org.orgCode())
                 .provider(provider)
                 .oauth2Id(oauth2Id)
                 .profilePictureUrl(profilePicture)
                 .roles(assignedRoles)
+                .emailVerified(true) // the provider confirmed the address
                 .enabled(true)
                 .accountNonLocked(true)
                 .build();
@@ -151,6 +152,15 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
         User savedUser = userRepository.save(user);
 
         return savedUser;
+    }
+
+    /** Google says whether it verified the address; Facebook only returns confirmed addresses. */
+    private static boolean emailVerified(OAuth2Provider provider, Map<String, Object> attributes) {
+        if (provider == OAuth2Provider.GOOGLE) {
+            Object v = attributes.get("email_verified");
+            return Boolean.TRUE.equals(v) || "true".equalsIgnoreCase(String.valueOf(v));
+        }
+        return true;
     }
 
     // ─── ATTRIBUTE EXTRACTORS ────────────────────────────────────────────────────

@@ -2,20 +2,17 @@ package com.app.apigateways.filter;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
+import com.app.apigateways.security.TenantDirectory;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
-import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -34,18 +31,13 @@ public class PlanQuotaFilter implements GlobalFilter, Ordered {
 
     private static final Logger log = LoggerFactory.getLogger(PlanQuotaFilter.class);
     private static final long UNLIMITED = -1;
-    private static final Duration LIMIT_CACHE_TTL = Duration.ofSeconds(60);
 
-    private record CachedLimit(long limit, Instant fetchedAt) {}
-
-    private final WebClient tenantClient;
-    private final Map<String, CachedLimit> limits = new ConcurrentHashMap<>();
+    private final TenantDirectory tenants;
     private final Map<String, AtomicLong> counters = new ConcurrentHashMap<>();
     private volatile LocalDate counterDay = LocalDate.now(ZoneOffset.UTC);
 
-    public PlanQuotaFilter(WebClient.Builder builder,
-                           @Value("${TENANT_SERVICE_URL:http://tenant-service:8084}") String tenantServiceUrl) {
-        this.tenantClient = builder.baseUrl(tenantServiceUrl).build();
+    public PlanQuotaFilter(TenantDirectory tenants) {
+        this.tenants = tenants;
     }
 
     @Override
@@ -95,21 +87,12 @@ public class PlanQuotaFilter implements GlobalFilter, Ordered {
     }
 
     private Mono<Long> limitFor(String tenantId) {
-        CachedLimit cached = limits.get(tenantId);
-        if (cached != null && cached.fetchedAt().plus(LIMIT_CACHE_TTL).isAfter(Instant.now())) {
-            return Mono.just(cached.limit());
-        }
-        return tenantClient.get()
-                .uri("/api/v1/tenants/{code}", tenantId)
-                .retrieve()
-                .bodyToMono(Map.class)
-                .map(tenant -> tenant.get("apiRateLimit") instanceof Number n ? n.longValue() : UNLIMITED)
-                .timeout(Duration.ofSeconds(3))
+        return tenants.lookup(tenantId)
+                .map(TenantDirectory.TenantInfo::apiRateLimit)
                 .onErrorResume(e -> {
                     // Fail open: never block traffic because the tenant service is unavailable
-                    log.warn("Could not load API quota for tenant {}: {}", tenantId, e.getMessage());
-                    return Mono.just(cached != null ? cached.limit() : UNLIMITED);
-                })
-                .doOnNext(limit -> limits.put(tenantId, new CachedLimit(limit, Instant.now())));
+                    TenantDirectory.TenantInfo last = tenants.lastKnown(tenantId);
+                    return Mono.just(last != null ? last.apiRateLimit() : UNLIMITED);
+                });
     }
 }

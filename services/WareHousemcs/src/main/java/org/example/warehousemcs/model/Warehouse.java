@@ -23,7 +23,8 @@ public class Warehouse implements Serializable {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, unique = true)
+    /** Unique within the tenant (see V2 migration), not across the platform. */
+    @Column(nullable = false)
     private String warehouseCode;
 
     @Column(nullable = false)

@@ -46,6 +46,7 @@ public class PlatformService {
     private final TenantRepository tenantRepository;
     private final OrganizationRepository organizationRepository;
     private final JdbcTemplate jdbcTemplate;
+    private final org.example.tenantmvc.Config.EditionSettings edition;
 
     private final HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
 
@@ -79,11 +80,24 @@ public class PlatformService {
         map.put("announcementEnabled", s.isAnnouncementEnabled());
         map.put("announcementMessage", s.getAnnouncementMessage());
         map.put("announcementLevel", s.getAnnouncementLevel());
-        map.put("allowSignups", s.isAllowSignups());
+        map.put("allowSignups", signupsOpen());
+        map.put("edition", edition.name());
+        map.put("billingEnabled", edition.isCloud());
         map.put("passwordMinLength", s.getPasswordMinLength());
         map.put("passwordRequireComplexity", s.isPasswordRequireComplexity());
         map.put("aiAssistantEnabled", s.isAiAssistantEnabled());
         return map;
+    }
+
+    /**
+     * Cloud: the super-admin's "allow sign-ups" setting. Self-hosted: only the first organisation may
+     * sign up (the person installing it), unless ALLOW_SIGNUPS=true.
+     */
+    public boolean signupsOpen() {
+        if (edition.isCloud()) {
+            return getSettings().isAllowSignups();
+        }
+        return edition.openSignups() || organizationRepository.count() == 0;
     }
 
     @Transactional

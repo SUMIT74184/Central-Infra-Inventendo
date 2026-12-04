@@ -13,7 +13,12 @@ import NotFound from "./pages/NotFound";
 import LoginPage from "./pages/LoginPage";
 import SignupPage from "./pages/SignupPage";
 import AuthCallbackPage from "./pages/AuthCallbackPage";
+import ForgotPasswordPage from "./pages/ForgotPasswordPage";
+import ResetPasswordPage from "./pages/ResetPasswordPage";
+import VerifyEmailPage from "./pages/VerifyEmailPage";
+import AcceptInvitePage from "./pages/AcceptInvitePage";
 import ProtectedRoute from "./components/ProtectedRoute";
+import CloudOnly from "./components/CloudOnly";
 import DashboardHome from "./pages/dashboard/DashboardHome";
 import InventoryPage from "./pages/dashboard/InventoryPage";
 import OrdersPage from "./pages/dashboard/OrdersPage";
@@ -47,12 +52,16 @@ const App = () => (
         <BrowserRouter>
           <Routes>
             <Route path="/" element={<Index />} />
-            <Route path="/pricing" element={<PricingPage />} />
+            <Route path="/pricing" element={<CloudOnly><PricingPage /></CloudOnly>} />
             <Route path="/about" element={<AboutUsPage />} />
             <Route path="/contact" element={<ContactUsPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/signup" element={<SignupPage />} />
             <Route path="/auth/callback" element={<AuthCallbackPage />} />
+            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
+            <Route path="/verify-email" element={<VerifyEmailPage />} />
+            <Route path="/invite" element={<AcceptInvitePage />} />
 
             {/* Tenant routes */}
             <Route element={<ProtectedRoute allowedRoles={["tenant"]} />}>
@@ -64,8 +73,8 @@ const App = () => (
               <Route path="/dashboard/warehouses" element={<WarehousesPage />} />
               <Route path="/dashboard/movements" element={<MovementsPage />} />
               <Route path="/dashboard/alerts" element={<AlertsPage />} />
-              <Route path="/dashboard/billing" element={<BillingPage />} />
-              <Route path="/dashboard/marketplace-billing" element={<MarketplaceBillingPage />} />
+              <Route path="/dashboard/billing" element={<CloudOnly fallback="/dashboard"><BillingPage /></CloudOnly>} />
+              <Route path="/dashboard/marketplace-billing" element={<CloudOnly fallback="/dashboard"><MarketplaceBillingPage /></CloudOnly>} />
               <Route path="/dashboard/settings" element={<SettingsPage />} />
             </Route>
 
@@ -82,12 +91,12 @@ const App = () => (
               <Route path="/admin/orders" element={<OrdersPage />} />
               <Route path="/admin/warehouses" element={<WarehousesPage />} />
               <Route path="/admin/movements" element={<MovementsPage />} />
-              <Route path="/admin/billing" element={<BillingPage />} />
+              <Route path="/admin/billing" element={<CloudOnly fallback="/admin"><BillingPage /></CloudOnly>} />
               <Route path="/admin/settings" element={<SettingsPage />} />
             </Route>
 
-            {/* Super Admin routes */}
-            <Route element={<ProtectedRoute allowedRoles={["super_admin"]} />}>
+            {/* Super Admin routes: InventoryOS Cloud only (self-hosted installs have no platform operator) */}
+            <Route element={<CloudOnly fallback="/login"><ProtectedRoute allowedRoles={["super_admin"]} /></CloudOnly>}>
               <Route path="/super-admin" element={<SuperAdminDashboard />} />
               <Route path="/super-admin/analytics" element={<PlatformAnalyticsPage />} />
               <Route path="/super-admin/tenants" element={<AdminTenantsPage />} />

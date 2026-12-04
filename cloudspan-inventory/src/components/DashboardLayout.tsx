@@ -36,6 +36,8 @@ import GlobalSearch from "@/components/GlobalSearch";
 import apiClient from "@/api/client";
 import { toast } from "sonner";
 import PlatformBanner from "@/components/PlatformBanner";
+import EmailVerifyBanner from "@/components/EmailVerifyBanner";
+import { useEdition } from "@/hooks/usePlatform";
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
@@ -50,8 +52,8 @@ const tenantNavItems = [
   { label: "Warehouses", path: "/dashboard/warehouses", icon: Warehouse },
   { label: "Movements", path: "/dashboard/movements", icon: ArrowLeftRight },
   { label: "Alerts", path: "/dashboard/alerts", icon: Bell },
-  { label: "Billing", path: "/dashboard/billing", icon: CreditCard },
-  { label: "Marketplace Billing", path: "/dashboard/marketplace-billing", icon: Globe },
+  { label: "Billing", path: "/dashboard/billing", icon: CreditCard, cloudOnly: true },
+  { label: "Marketplace Billing", path: "/dashboard/marketplace-billing", icon: Globe, cloudOnly: true },
   { label: "Settings", path: "/dashboard/settings", icon: Settings },
 ];
 
@@ -67,7 +69,7 @@ const adminNavItems = [
   { label: "All Movements", path: "/admin/movements", icon: ArrowLeftRight },
   { label: "Users", path: "/admin/users", icon: Users },
   { label: "Agents", path: "/admin/agents", icon: Bot },
-  { label: "Billing", path: "/admin/billing", icon: CreditCard },
+  { label: "Billing", path: "/admin/billing", icon: CreditCard, cloudOnly: true },
   { label: "System Settings", path: "/admin/settings", icon: Settings },
 ];
 
@@ -150,12 +152,14 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  const navItems =
+  const { billingEnabled } = useEdition();
+  const navItems = (
     user?.role === "super_admin"
       ? superAdminNavItems
       : user?.role === "admin"
         ? adminNavItems
-        : tenantNavItems;
+        : tenantNavItems
+  ).filter((item) => billingEnabled || !("cloudOnly" in item && item.cloudOnly));
 
   const badge = roleBadge[user?.role || "tenant"];
 
@@ -378,6 +382,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
         </header>
 
         <PlatformBanner isSuperAdmin={user?.role === "super_admin"} />
+        <EmailVerifyBanner />
         <main className="flex-1 overflow-y-auto">
           {children}
         </main>

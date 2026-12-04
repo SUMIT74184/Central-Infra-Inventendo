@@ -1,7 +1,6 @@
 import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
-import { toast } from "sonner";
 
 import { cn } from "@/lib/utils";
 
@@ -38,22 +37,9 @@ export interface ButtonProps
 }
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, asChild = false, onClick, ...props }, ref) => {
+  ({ className, variant, size, asChild = false, ...props }, ref) => {
     const Comp = asChild ? Slot : "button";
-
-    const handleClick = (e: React.MouseEvent<HTMLButtonElement, MouseEvent>) => {
-      toast.success("Action Submitted", {
-        description: "Your request has been registered.",
-        duration: 2000,
-        position: "bottom-center"
-      });
-
-      if (onClick) {
-        onClick(e);
-      }
-    };
-
-    return <Comp className={cn(buttonVariants({ variant, size, className }))} ref={ref} onClick={handleClick as any} {...props} />;
+    return <Comp className={cn(buttonVariants({ variant, size, className }))} ref={ref} {...props} />;
   },
 );
 Button.displayName = "Button";

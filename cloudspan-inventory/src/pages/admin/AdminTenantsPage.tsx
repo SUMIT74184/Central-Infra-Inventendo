@@ -41,6 +41,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import apiClient from "@/api/client";
+import { useEdition } from "@/hooks/usePlatform";
 
 interface Tenant {
   id: number;
@@ -67,6 +68,7 @@ const AdminTenantsPage: React.FC = () => {
   const { toast } = useToast();
   // Plans belong to the organization; only a super admin may provision a tenant on a specific tier
   const isSuperAdmin = useAuthStore((s) => s.user?.role === "super_admin");
+  const { isCloud } = useEdition();
   const [tenants, setTenants] = useState<Tenant[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
@@ -480,7 +482,9 @@ const AdminTenantsPage: React.FC = () => {
                           <Edit2 className="h-3.5 w-3.5" /> Edit Details
                         </DropdownMenuItem>
                         
-                        {/* Status update options */}
+                        {/* Suspending and re-activating tenants is a platform-operator action */}
+                        {isSuperAdmin && (
+                          <>
                         {t.status !== "ACTIVE" && (
                           <DropdownMenuItem onClick={() => handleStatusChange(t.tenantCode, "ACTIVE")} className="flex items-center gap-2 cursor-pointer text-success focus:text-success">
                             <Check className="h-3.5 w-3.5" /> Activate Tenant
@@ -492,7 +496,12 @@ const AdminTenantsPage: React.FC = () => {
                           </DropdownMenuItem>
                         )}
 
-                        {/* Subscription Tier upgrades */}
+                          </>
+                        )}
+
+                        {/* Plan changes: InventoryOS Cloud, platform operator only */}
+                        {isSuperAdmin && isCloud && (
+                          <>
                         <DropdownMenuItem onClick={() => handleUpgradeSubscription(t.tenantCode, "STANDARD")} className="flex items-center gap-2 cursor-pointer">
                           <Award className="h-3.5 w-3.5 text-teal-500" /> Tier: Standard
                         </DropdownMenuItem>
@@ -502,6 +511,9 @@ const AdminTenantsPage: React.FC = () => {
                         <DropdownMenuItem onClick={() => handleUpgradeSubscription(t.tenantCode, "ENTERPRISE")} className="flex items-center gap-2 cursor-pointer">
                           <Sparkles className="h-3.5 w-3.5 text-purple-500" /> Tier: Enterprise
                         </DropdownMenuItem>
+
+                          </>
+                        )}
 
                         <DropdownMenuItem onClick={() => handleDeleteTenant(t.tenantCode)} className="flex items-center gap-2 text-destructive focus:text-destructive cursor-pointer">
                           <Trash2 className="h-3.5 w-3.5" /> Deactivate Tenant

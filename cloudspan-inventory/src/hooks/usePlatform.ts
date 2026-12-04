@@ -14,6 +14,9 @@ export interface PublicSettings {
   announcementMessage: string | null;
   announcementLevel: "info" | "warning" | "critical";
   allowSignups: boolean;
+  /** "self-hosted" (no billing, no super-admin) or "cloud". */
+  edition: "self-hosted" | "cloud";
+  billingEnabled: boolean;
   passwordMinLength: number;
   passwordRequireComplexity: boolean;
   aiAssistantEnabled: boolean;
@@ -71,6 +74,13 @@ const get = async <T,>(url: string, params?: Record<string, unknown>): Promise<T
 
 /** Background refresh for live dashboards. */
 const LIVE = { refetchInterval: 30_000 };
+
+/** Which edition the server runs. Until it is known, assume self-hosted (hides billing rather than flashing it). */
+export const useEdition = () => {
+  const { data, isError } = usePublicSettings();
+  const edition = data?.edition ?? "self-hosted";
+  return { edition, isCloud: edition === "cloud", billingEnabled: data?.billingEnabled ?? false, loaded: !!data || isError };
+};
 
 export const usePublicSettings = () =>
   useQuery<PublicSettings>({

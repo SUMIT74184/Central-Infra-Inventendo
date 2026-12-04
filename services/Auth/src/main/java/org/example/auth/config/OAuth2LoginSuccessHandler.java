@@ -82,11 +82,12 @@ public class OAuth2LoginSuccessHandler extends SimpleUrlAuthenticationSuccessHan
         //Publish kafka event for oauth login
         publishOAuth2LoginEvent(user);
 
+        // Tokens go in the URL fragment (#...), which browsers never send to servers or proxies,
+        // so they don't end up in access logs or Referer headers.
         String targetUrl = UriComponentsBuilder.fromUriString(frontendUrl + "/auth/callback")
-                .queryParam("access_token",accessToken)
-                .queryParam("refresh_token",refreshToken)
-                .queryParam("expires_in",900)
-                .queryParam("token_type","Bearer")
+                .fragment("access_token=" + accessToken
+                        + "&refresh_token=" + refreshToken
+                        + "&expires_in=900&token_type=Bearer")
                 .build()
                 .toUriString();
 

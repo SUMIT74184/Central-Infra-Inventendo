@@ -2,6 +2,9 @@
 
 set -euo pipefail
 
+# Development: also publish the gateway, services and databases on 127.0.0.1 (docker-compose.dev.yml).
+COMPOSE=(docker compose -f docker-compose.yml -f docker-compose.dev.yml)
+
 # Print usage
 usage() {
     echo "Usage: $0 [command] [args]"
@@ -53,7 +56,7 @@ rebuild_service() {
     
     # Images compile from source (multi-stage Dockerfile), so no local Maven build is needed.
     echo "=== Rebuilding Docker Container for $svc ==="
-    docker compose up -d --build "$svc"
+    "${COMPOSE[@]}" up -d --build "$svc"
     
     prune_dangling
 }
@@ -71,7 +74,7 @@ case "$CMD" in
     watch)
         echo "=== Launching Docker Compose Watch with Auto-Pruning ==="
         echo "Docker Compose will automatically rebuild containers when build artifacts are updated."
-        docker compose up --watch --prune
+        "${COMPOSE[@]}" up --watch --prune
         ;;
     rebuild)
         if [ $# -lt 1 ]; then

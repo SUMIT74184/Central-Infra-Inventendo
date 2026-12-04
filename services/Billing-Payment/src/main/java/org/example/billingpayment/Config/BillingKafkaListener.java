@@ -54,11 +54,11 @@ public class BillingKafkaListener {
         try {
             JsonNode payload = objectMapper.readTree(record.value());
 
-            String orderId   = payload.get("orderId").asText();
-            String tenantId  = payload.get("tenantId").asText();
-            String userId    = payload.get("userId").asText();
-            BigDecimal amount = new BigDecimal(payload.get("amount").asText());
-            String currency  = payload.get("currency").asText("INR");
+            String orderId   = required(payload, "orderId");
+            String tenantId  = required(payload, "tenantId");
+            String userId    = payload.hasNonNull("userId") ? payload.get("userId").asText() : "system";
+            BigDecimal amount = new BigDecimal(required(payload, "amount"));
+            String currency  = payload.hasNonNull("currency") ? payload.get("currency").asText() : "INR";
             String description = payload.has("description")
                     ? payload.get("description").asText()
                     : "Payment for order " + orderId;
@@ -88,7 +88,8 @@ public class BillingKafkaListener {
 
         } catch (Exception e) {
             log.error("Failed to handle order-created for {}: {}", record.key(), e.getMessage());
-            // No ack = Kafka will retry. Add Dead Letter Topic in production for repeated failures.
+            // Rethrow: the error handler retries, then moves the record to <topic>.DLT.
+            throw e instanceof RuntimeException re ? re : new IllegalStateException(e);
         }
     }
 
@@ -140,6 +141,8 @@ public class BillingKafkaListener {
 
         } catch (Exception e) {
             log.error("Failed to handle order-cancelled for {}: {}", record.key(), e.getMessage());
+            // Rethrow: the error handler retries, then moves the record to <topic>.DLT.
+            throw e instanceof RuntimeException re ? re : new IllegalStateException(e);
         }
     }
 
@@ -177,6 +180,8 @@ public class BillingKafkaListener {
 
         } catch (Exception e) {
             log.error("Failed to handle stripe webhook event: {}", e.getMessage());
+            // Rethrow: the error handler retries, then moves the record to <topic>.DLT.
+            throw e instanceof RuntimeException re ? re : new IllegalStateException(e);
         }
     }
     /**
@@ -199,11 +204,15 @@ public class BillingKafkaListener {
 
         } catch (Exception e) {
             log.error("Failed to handle stock-moved event: {}", e.getMessage());
+            // Rethrow: the error handler retries, then moves the record to <topic>.DLT.
+            throw e instanceof RuntimeException re ? re : new IllegalStateException(e);
         }
     }
 
-
-
-
-
+    private static String required(JsonNode payload, String field) {
+        if (!payload.hasNonNull(field)) {
+            throw new IllegalArgumentException("Event is missing " + field);
+        }
+        return payload.get(field).asText();
+    }
 }

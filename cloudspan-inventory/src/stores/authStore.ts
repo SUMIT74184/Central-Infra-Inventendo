@@ -11,6 +11,21 @@ export interface AuthUser {
   role: UserRole;
   tenantId?: string;
   tenantName?: string;
+  /** false until the person confirms their email (only tracked when the server can send email). */
+  emailVerified?: boolean;
+}
+
+/** What /login, /register and /invitations/accept return. */
+export interface AuthResponseData {
+  accessToken?: string;
+  userId: string;
+  email: string;
+  tenantId?: string;
+  roles?: string[];
+  firstName?: string;
+  lastName?: string;
+  emailVerified?: boolean;
+  verificationRequired?: boolean;
 }
 
 interface AuthState {
@@ -20,20 +35,23 @@ interface AuthState {
   isAuthenticated: boolean;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<void>;
-  register: (payload: RegisterPayload) => Promise<void>;
+  /** Signs up; signs in straight away unless the email must be confirmed first. */
+  register: (payload: RegisterPayload) => Promise<AuthResponseData>;
+  /** Stores the session from a login-style response. */
+  signIn: (data: AuthResponseData) => void;
+  markEmailVerified: () => void;
   logout: () => Promise<void>;
   setUser: (user: AuthUser, token: string) => void;
   setTenantId: (tenantId: string | null) => void;
 }
 
+/** Public sign-up: creates a new organization with this person as its admin. */
 export interface RegisterPayload {
   firstName: string;
-  lastName: string;
+  lastName?: string;
   email: string;
   password: string;
-  tenantId: string;
-  orgId?: string;
-  roles?: string[];
+  organizationName: string;
 }
 
 /** Map backend roles array to a single frontend UserRole */
@@ -52,24 +70,32 @@ const useAuthStore = create<AuthState>()(
       isAuthenticated: false,
       isLoading: false,
 
+      signIn: (data: AuthResponseData) => {
+        if (!data.accessToken) return;
+        const user: AuthUser = {
+          id: data.userId,
+          email: data.email,
+          name: `${data.firstName ?? ""} ${data.lastName ?? ""}`.trim() || data.email.split("@")[0],
+          role: mapRole(data.roles ?? []),
+          tenantId: data.tenantId,
+          emailVerified: data.emailVerified ?? true,
+        };
+        // Stored for the request interceptor
+        localStorage.setItem("inv_access_token", data.accessToken);
+        set({ user, accessToken: data.accessToken, tenantId: data.tenantId ?? null, isAuthenticated: true });
+      },
+
+      markEmailVerified: () => {
+        const user = get().user;
+        if (user) set({ user: { ...user, emailVerified: true } });
+      },
+
       login: async (email: string, password: string) => {
         set({ isLoading: true });
         try {
           const res = await apiClient.post("/api/auth/login", { email, password });
-          const { accessToken, userId, tenantId, roles, firstName, lastName } = res.data;
-
-          const user: AuthUser = {
-            id: userId,
-            email,
-            name: `${firstName ?? ""} ${lastName ?? ""}`.trim() || email.split("@")[0],
-            role: mapRole(roles ?? []),
-            tenantId,
-          };
-
-          // Store token in localStorage for the interceptor
-          localStorage.setItem("inv_access_token", accessToken);
-
-          set({ user, accessToken, tenantId, isAuthenticated: true, isLoading: false });
+          get().signIn(res.data);
+          set({ isLoading: false });
         } catch (err) {
           set({ isLoading: false });
           throw err;
@@ -79,8 +105,10 @@ const useAuthStore = create<AuthState>()(
       register: async (payload: RegisterPayload) => {
         set({ isLoading: true });
         try {
-          await apiClient.post("/api/auth/register", payload);
+          const res = await apiClient.post("/api/auth/register", payload);
+          get().signIn(res.data);
           set({ isLoading: false });
+          return res.data as AuthResponseData;
         } catch (err) {
           set({ isLoading: false });
           throw err;

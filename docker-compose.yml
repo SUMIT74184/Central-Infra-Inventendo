@@ -1,19 +1,20 @@
-# Global logging configuration to prevent disk growth
-x-logging: &default-logging
-  driver: "json-file"
-  options:
-    max-size: "10m"
-    max-file: "3"
-
-
 # =============================================================================
-#  Inventory platform: infrastructure + 8 services + API gateway + web UI
+#  InventoryOS: infrastructure + 8 services + API gateway + web UI
 #
 #  Quick start (only Docker needed; images build from source):
-#    cp .env.example .env              # then set real passwords / secrets
+#    ./scripts/init-env.sh             # creates .env with random passwords and signing key
 #    docker compose up -d --build      # first build takes a few minutes
-#    open http://localhost:3000        # web UI (FRONTEND_PORT)
+#    open http://localhost:3000        # web UI; the first person to sign up owns the installation
 #    ./scripts/seed-demo.sh            # optional: demo business with sample data
+#
+#  Only the web UI is published (FRONTEND_PORT). Everything else, including the API gateway and
+#  the databases, is reachable only inside the compose network. For local development, publish
+#  them on 127.0.0.1 with the dev override:
+#    docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+#
+#  Editions (INVENTORYOS_EDITION in .env):
+#    self-hosted (default)  no billing service, no super-admin; plan = SELF_HOSTED_PLAN
+#    cloud                  also set COMPOSE_PROFILES=cloud to start the billing service
 #
 #  Useful:
 #    docker compose ps                 # every service reports (healthy) when ready
@@ -24,10 +25,53 @@ x-logging: &default-logging
 #  Database schemas are created and upgraded by Flyway when each service starts.
 # =============================================================================
 
+x-logging: &default-logging
+  driver: "json-file"
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+# Settings every Java service shares. Secrets have no defaults: compose stops with a
+# message if .env does not set them (./scripts/init-env.sh creates it).
+x-service-env: &service-env
+  SPRING_PROFILES_ACTIVE: docker
+  SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 5
+  SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: 1
+  SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-postgres}
+  SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is not set. Run ./scripts/init-env.sh}
+  DB_USERNAME: ${POSTGRES_USER:-postgres}
+  DB_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is not set. Run ./scripts/init-env.sh}
+  SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+  KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+  SPRING_DATA_REDIS_HOST: redis
+  SPRING_DATA_REDIS_PORT: 6379
+  SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is not set. Run ./scripts/init-env.sh}
+  REDIS_HOST: redis
+  REDIS_PORT: 6379
+  REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is not set. Run ./scripts/init-env.sh}
+  INVENTORYOS_EDITION: ${INVENTORYOS_EDITION:-self-hosted}
+
+x-infra-ready: &infra-ready
+  postgres:
+    condition: service_healthy
+  redis:
+    condition: service_healthy
+  kafka:
+    condition: service_healthy
+
+x-java-service: &java-service
+  dns:
+    - 8.8.8.8
+    - 1.1.1.1
+  logging: *default-logging
+  networks:
+    - inventory-network
+  restart: on-failure
+
 services:
 
   # ---------------------------------------------------------------------------
-  #  INFRASTRUCTURE
+  #  INFRASTRUCTURE (not published; see docker-compose.dev.yml)
   # ---------------------------------------------------------------------------
 
   postgres:
@@ -36,9 +80,7 @@ services:
     command: postgres -N 100 -c shared_buffers=32MB -c work_mem=2MB
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
-    ports:
-      - "5433:5432"
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is not set. Run ./scripts/init-env.sh}
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./init-databases.sql:/docker-entrypoint-initdb.d/init.sql:ro
@@ -52,34 +94,12 @@ services:
       timeout: 5s
       retries: 5
 
-  # order-service uses MySQL — kept as a separate container
-  mysql:
-    image: mysql:8.0
-    container_name: shared-mysql
-    command: --performance_schema=OFF --innodb_buffer_pool_size=16M --innodb_log_buffer_size=1M --max_connections=20
-    environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
-      MYSQL_DATABASE: order_db
-    ports:
-      - "3307:3306"
-    volumes:
-      - mysql_data:/var/lib/mysql
-    logging: *default-logging
-    networks:
-      - inventory-network
-    mem_limit: 192m
-    healthcheck:
-      test: [ "CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent" ]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
   redis:
     image: redis:7-alpine
     container_name: shared-redis
-    command: redis-server --appendonly yes
-    ports:
-      - "6379:6379"
+    command: [ "sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\"" ]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is not set. Run ./scripts/init-env.sh}
     volumes:
       - redis_data:/data
     logging: *default-logging
@@ -87,7 +107,7 @@ services:
       - inventory-network
     mem_limit: 32m
     healthcheck:
-      test: [ "CMD", "redis-cli", "ping" ]
+      test: [ "CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG" ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -103,8 +123,6 @@ services:
       - --overprovisioned
       - --kafka-addr PLAINTEXT://0.0.0.0:29092,OUTSIDE://0.0.0.0:9092
       - --advertise-kafka-addr PLAINTEXT://kafka:29092,OUTSIDE://localhost:9092
-    ports:
-      - "9092:9092"
     logging: *default-logging
     networks:
       - inventory-network
@@ -116,53 +134,40 @@ services:
       retries: 5
 
   # ---------------------------------------------------------------------------
-  #  MICROSERVICES
+  #  MICROSERVICES (not published; only the gateway calls them)
   # ---------------------------------------------------------------------------
 
   auth-service:
+    <<: *java-service
     build:
       context: ./services/Auth
       dockerfile: Dockerfile
     container_name: auth-service
-    dns:
-      - 8.8.8.8
-      - 1.1.1.1
     develop:
       watch:
         - action: rebuild
           path: ./services/Auth/src
-    ports:
-      - "8081:8081"
     environment:
+      <<: *service-env
       JAVA_TOOL_OPTIONS: "-XX:+UseSerialGC -Xss256k -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=24m -Xmx192m -Xms96m"
-      SPRING_PROFILES_ACTIVE: docker
-      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 5
-      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: 1
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/auth_db
-      DB_USERNAME: ${POSTGRES_USER:-postgres}
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
-      JWT_SECRET: ${JWT_SECRET:-bXktc3VwZXItc2VjcmV0LWtleS1teS1zdXBlci1zZWNyZXQta2V5LTEyMzQ1Njc4OQ==}
-      SPRING_DATA_REDIS_HOST: redis
-      SPRING_DATA_REDIS_PORT: 6379
-      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
-      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is not set. Run ./scripts/init-env.sh}
+      TENANT_SERVICE_URL: http://tenant-service:8084
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-placeholder-id}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-placeholder-secret}
       FACEBOOK_CLIENT_ID: ${FACEBOOK_CLIENT_ID:-placeholder-id}
-      APP_FRONTEND_URL: ${PUBLIC_URL:-http://localhost:3000}
       FACEBOOK_CLIENT_SECRET: ${FACEBOOK_CLIENT_SECRET:-placeholder-secret}
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-      kafka:
-        condition: service_healthy
-    logging: *default-logging
-    networks:
-      - inventory-network
+      APP_FRONTEND_URL: ${PUBLIC_URL:-http://localhost:3000}
+      # Account emails (invitations, password reset, verification). Unset SMTP_HOST = links go to this service's log.
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+      MAIL_FROM: ${MAIL_FROM:-InventoryOS <no-reply@localhost>}
+      EMAIL_VERIFICATION: ${EMAIL_VERIFICATION:-optional}
+    depends_on: *infra-ready
     mem_limit: 460m
-    restart: on-failure
     healthcheck:
       test: [ "CMD-SHELL", "wget -qO- http://127.0.0.1:8081/actuator/health | grep -q '\"status\":\"UP\"' || exit 1" ]
       interval: 15s
@@ -171,42 +176,21 @@ services:
       start_period: 120s
 
   inventory-service:
+    <<: *java-service
     build:
       context: ./services/Microservice1
       dockerfile: Dockerfile
     container_name: inventory-service
-    dns:
-      - 8.8.8.8
-      - 1.1.1.1
     develop:
       watch:
         - action: rebuild
           path: ./services/Microservice1/src
-    ports:
-      - "8080:8081"
     environment:
+      <<: *service-env
       JAVA_TOOL_OPTIONS: "-XX:+UseSerialGC -Xss256k -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=24m -Xmx192m -Xms96m"
-      SPRING_PROFILES_ACTIVE: docker
-      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 5
-      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: 1
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/inventory_db
-      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-postgres}
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
-      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
-      SPRING_DATA_REDIS_HOST: redis
-      SPRING_DATA_REDIS_PORT: 6379
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-      kafka:
-        condition: service_healthy
-    logging: *default-logging
-    networks:
-      - inventory-network
+    depends_on: *infra-ready
     mem_limit: 460m
-    restart: on-failure
     healthcheck:
       test: [ "CMD-SHELL", "wget -qO- http://127.0.0.1:8081/actuator/health | grep -q '\"status\":\"UP\"' || exit 1" ]
       interval: 15s
@@ -215,47 +199,24 @@ services:
       start_period: 120s
 
   movement-service:
+    <<: *java-service
     build:
       context: ./services/MovementMcs
       dockerfile: Dockerfile
     container_name: movement-service
-    dns:
-      - 8.8.8.8
-      - 1.1.1.1
     develop:
       watch:
         - action: rebuild
           path: ./services/MovementMcs/src
-    ports:
-      - "8082:8082"
     environment:
+      <<: *service-env
       JAVA_TOOL_OPTIONS: "-XX:+UseSerialGC -Xss256k -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=24m -Xmx128m -Xms64m"
-      SPRING_PROFILES_ACTIVE: docker
-      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 5
-      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: 1
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/movement_db
-      DB_USERNAME: ${POSTGRES_USER:-postgres}
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       DB_HOST: postgres
       DB_PORT: 5432
       DB_NAME: movement_db
-      SPRING_DATA_REDIS_HOST: redis
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
-      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
-      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-      kafka:
-        condition: service_healthy
-    logging: *default-logging
-    networks:
-      - inventory-network
+    depends_on: *infra-ready
     mem_limit: 380m
-    restart: on-failure
     healthcheck:
       test: [ "CMD-SHELL", "wget -qO- http://127.0.0.1:8082/actuator/health | grep -q '\"status\":\"UP\"' || exit 1" ]
       interval: 15s
@@ -264,46 +225,24 @@ services:
       start_period: 120s
 
   order-service:
+    <<: *java-service
     build:
       context: ./services/OrderSvc
       dockerfile: Dockerfile
     container_name: order-service
-    dns:
-      - 8.8.8.8
-      - 1.1.1.1
     develop:
       watch:
         - action: rebuild
           path: ./services/OrderSvc/src
-    ports:
-      - "8083:8082"
     environment:
+      <<: *service-env
       JAVA_TOOL_OPTIONS: "-XX:+UseSerialGC -Xss256k -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=24m -Xmx192m -Xms96m"
-      SPRING_PROFILES_ACTIVE: docker
-      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 5
-      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: 1
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/order_db
-      SPRING_DATASOURCE_USERNAME: root
-      SPRING_DATASOURCE_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
-      SPRING_DATA_REDIS_HOST: redis
-      SPRING_DATA_REDIS_PORT: 6379
-      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/order_db
       SPRING_CLOUD_OPENFEIGN_CIRCUITBREAKER_ENABLED: "true"
-      # For calling other services inside Docker network use their container names
       INVENTORY_SERVICE_URL: http://inventory-service:8081
       TENANT_SERVICE_URL: http://tenant-service:8084
-    depends_on:
-      mysql:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-      kafka:
-        condition: service_healthy
-    logging: *default-logging
-    networks:
-      - inventory-network
+    depends_on: *infra-ready
     mem_limit: 460m
-    restart: on-failure
     healthcheck:
       test: [ "CMD-SHELL", "wget -qO- http://127.0.0.1:8082/actuator/health | grep -q '\"status\":\"UP\"' || exit 1" ]
       interval: 15s
@@ -312,42 +251,23 @@ services:
       start_period: 120s
 
   tenant-service:
+    <<: *java-service
     build:
       context: ./services/TenantMvc
       dockerfile: Dockerfile
     container_name: tenant-service
-    dns:
-      - 8.8.8.8
-      - 1.1.1.1
     develop:
       watch:
         - action: rebuild
           path: ./services/TenantMvc/src
-    ports:
-      - "8084:8084"
     environment:
+      <<: *service-env
       JAVA_TOOL_OPTIONS: "-XX:+UseSerialGC -Xss256k -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=24m -Xmx128m -Xms64m"
-      SPRING_PROFILES_ACTIVE: docker
-      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 5
-      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: 1
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/tenant_db
-      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-postgres}
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
-      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
-      SPRING_DATA_REDIS_HOST: redis
-      SPRING_DATA_REDIS_PORT: 6379
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-      kafka:
-        condition: service_healthy
-    logging: *default-logging
-    networks:
-      - inventory-network
+      SELF_HOSTED_PLAN: ${SELF_HOSTED_PLAN:-ENTERPRISE}
+      ALLOW_SIGNUPS: ${ALLOW_SIGNUPS:-false}
+    depends_on: *infra-ready
     mem_limit: 380m
-    restart: on-failure
     healthcheck:
       test: [ "CMD-SHELL", "wget -qO- http://127.0.0.1:8084/actuator/health | grep -q '\"status\":\"UP\"' || exit 1" ]
       interval: 15s
@@ -356,43 +276,22 @@ services:
       start_period: 120s
 
   warehouse-service:
+    <<: *java-service
     build:
       context: ./services/WareHousemcs
       dockerfile: Dockerfile
     container_name: warehouse-service
-    dns:
-      - 8.8.8.8
-      - 1.1.1.1
     develop:
       watch:
         - action: rebuild
           path: ./services/WareHousemcs/src
-    ports:
-      - "8085:8080"
     environment:
+      <<: *service-env
       JAVA_TOOL_OPTIONS: "-XX:+UseSerialGC -Xss256k -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=24m -Xmx128m -Xms64m"
-      SPRING_PROFILES_ACTIVE: docker
-      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 5
-      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: 1
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/warehousedb
-      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-postgres}
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
-      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
-      SPRING_DATA_REDIS_HOST: redis
-      SPRING_DATA_REDIS_PORT: 6379
       SERVER_PORT: 8080
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-      kafka:
-        condition: service_healthy
-    logging: *default-logging
-    networks:
-      - inventory-network
+    depends_on: *infra-ready
     mem_limit: 380m
-    restart: on-failure
     healthcheck:
       test: [ "CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health | grep -q '\"status\":\"UP\"' || exit 1" ]
       interval: 15s
@@ -400,46 +299,29 @@ services:
       retries: 5
       start_period: 120s
 
+  # Subscription billing: InventoryOS Cloud only (COMPOSE_PROFILES=cloud).
   billing-service:
+    <<: *java-service
+    profiles: [ "cloud" ]
     build:
       context: ./services/Billing-Payment
       dockerfile: Dockerfile
     container_name: billing-service
-    dns:
-      - 8.8.8.8
-      - 1.1.1.1
     develop:
       watch:
         - action: rebuild
           path: ./services/Billing-Payment/src
-    ports:
-      - "8086:8086"
     environment:
+      <<: *service-env
       JAVA_TOOL_OPTIONS: "-XX:+UseSerialGC -Xss256k -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=24m -Xmx128m -Xms64m"
-      SPRING_PROFILES_ACTIVE: docker
-      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 5
-      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: 1
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/billing_db
-      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-postgres}
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
-      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
-      SPRING_DATA_REDIS_HOST: redis
-      SPRING_DATA_REDIS_PORT: 6379
       RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-rzp_test_placeholder}
       RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-placeholder}
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-sk_test_placeholder}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-whsec_placeholder}
       STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY:-pk_test_placeholder}
-    depends_on:
-      postgres:
-        condition: service_healthy
-      kafka:
-        condition: service_healthy
-    logging: *default-logging
-    networks:
-      - inventory-network
+    depends_on: *infra-ready
     mem_limit: 380m
-    restart: on-failure
     healthcheck:
       test: [ "CMD-SHELL", "wget -qO- http://127.0.0.1:8086/actuator/health | grep -q '\"status\":\"UP\"' || exit 1" ]
       interval: 15s
@@ -448,47 +330,23 @@ services:
       start_period: 120s
 
   alert-service:
+    <<: *java-service
     build:
       context: ./services/AlertSvc
       dockerfile: Dockerfile
     container_name: alert-service
-    dns:
-      - 8.8.8.8
-      - 1.1.1.1
     develop:
       watch:
         - action: rebuild
           path: ./services/AlertSvc/src
-    ports:
-      - "8087:8087"
     environment:
+      <<: *service-env
       JAVA_TOOL_OPTIONS: "-XX:+UseSerialGC -Xss256k -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=24m -Xmx128m -Xms64m"
-      SPRING_PROFILES_ACTIVE: docker
-      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 5
-      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: 1
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/alert_db
       DB_HOST: postgres
       DB_PORT: 5432
-      DB_USERNAME: ${POSTGRES_USER:-postgres}
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
-      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
-      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
-      SPRING_DATA_REDIS_HOST: redis
-      SPRING_DATA_REDIS_PORT: 6379
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-      kafka:
-        condition: service_healthy
-    logging: *default-logging
-    networks:
-      - inventory-network
+    depends_on: *infra-ready
     mem_limit: 380m
-    restart: on-failure
     healthcheck:
       test: [ "CMD-SHELL", "wget -qO- http://127.0.0.1:8087/actuator/health | grep -q '\"status\":\"UP\"' || exit 1" ]
       interval: 15s
@@ -496,25 +354,27 @@ services:
       retries: 5
       start_period: 120s
 
+  # The only entry point for API traffic: verifies sign-ins and tenant access, then routes.
+  # Not published; the web UI's nginx forwards /api to it.
   api-gateway:
+    <<: *java-service
     build:
       context: ./api-gateway
       dockerfile: Dockerfile
     container_name: api-gateway
-    dns:
-      - 8.8.8.8
-      - 1.1.1.1
     develop:
       watch:
         - action: rebuild
           path: ./api-gateway/src
-    ports:
-      - "8000:8080"
     environment:
       JAVA_TOOL_OPTIONS: "-XX:+UseSerialGC -Xss256k -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=24m -Xmx192m -Xms96m"
       SPRING_PROFILES_ACTIVE: docker
-      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 5
-      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: 1
+      INVENTORYOS_EDITION: ${INVENTORYOS_EDITION:-self-hosted}
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:3000}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is not set. Run ./scripts/init-env.sh}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is not set. Run ./scripts/init-env.sh}
       AUTH_SERVICE_URL: http://auth-service:8081
       INVENTORY_SERVICE_URL: http://inventory-service:8081
       ORDER_SERVICE_URL: http://order-service:8082
@@ -523,8 +383,9 @@ services:
       BILLING_SERVICE_URL: http://billing-service:8086
       MOVEMENT_SERVICE_URL: http://movement-service:8082
       ALERT_SERVICE_URL: http://alert-service:8087
-      JWT_SECRET: ${JWT_SECRET:-bXktc3VwZXItc2VjcmV0LWtleS1teS1zdXBlci1zZWNyZXQta2V5LTEyMzQ1Njc4OQ==}
     depends_on:
+      redis:
+        condition: service_healthy
       auth-service:
         condition: service_healthy
       inventory-service:
@@ -537,15 +398,12 @@ services:
         condition: service_healthy
       warehouse-service:
         condition: service_healthy
-      billing-service:
-        condition: service_healthy
       alert-service:
         condition: service_healthy
-    logging: *default-logging
-    networks:
-      - inventory-network
+      billing-service:
+        condition: service_healthy
+        required: false   # only started with the "cloud" profile
     mem_limit: 460m
-    restart: on-failure
     healthcheck:
       test: [ "CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health | grep -q '\"status\":\"UP\"' || exit 1" ]
       interval: 15s
@@ -573,15 +431,9 @@ services:
     mem_limit: 64m
     restart: on-failure
 
-# ---------------------------------------------------------------------------
-#  VOLUMES & NETWORKS
-# ---------------------------------------------------------------------------
-
 volumes:
   postgres_data:
-  mysql_data:
   redis_data:
-
 
 networks:
   inventory-network:

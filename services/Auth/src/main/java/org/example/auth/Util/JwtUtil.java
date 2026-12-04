@@ -3,7 +3,6 @@ package org.example.auth.Util;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
 
 import lombok.extern.slf4j.Slf4j;
@@ -21,8 +20,16 @@ import java.util.function.Function;
 @Slf4j
 public class JwtUtil {
 
-    @Value("${jwt.secret}")
+    @Value("${jwt.secret:${JWT_SECRET:}}")
     private String secretKey;
+
+    private SecretKey signingKey;
+
+    /** Refuse to start with a missing, weak or publicly known key: it would let anyone forge logins. */
+    @jakarta.annotation.PostConstruct
+    void init() {
+        signingKey = Keys.hmacShaKeyFor(JwtSecretValidator.validate(secretKey));
+    }
 
     @Value("${jwt.access-token.expiration}")
     private long accessTokenExpiration;
@@ -65,6 +72,9 @@ public class JwtUtil {
     private String buildToken(Map<String,Object>extraClaims,String subject,long expiration){
         return Jwts.builder()
                 .claims(extraClaims)
+                // Unique per token: two sign-ins in the same second must not produce identical tokens,
+                // or signing out on one device would sign out the other.
+                .id(java.util.UUID.randomUUID().toString())
                 .subject(subject)
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + expiration))
@@ -119,10 +129,13 @@ public class JwtUtil {
                 .getPayload();
     }
 
+    /** True for an unexpired ACCESS token of this user; refresh tokens cannot be used to call the API. */
     public boolean isTokenValid(String token,String email){
         try{
-            final String tokenEmail = extractEmail((token));
-            return (tokenEmail.equals(email)) && !isTokenExpired(token);
+            final Claims claims = extractAllClaims(token);
+            return email.equals(claims.getSubject())
+                    && "ACCESS".equals(claims.get("tokenType", String.class))
+                    && claims.getExpiration().after(new Date());
 
         } catch (JwtException | IllegalArgumentException e) {
             log.error("Invalid JWT token: {}", e.getMessage());
@@ -135,7 +148,6 @@ public class JwtUtil {
     }
 
     private SecretKey getSigningKey(){
-        byte[] KeyBytes = Decoders.BASE64.decode(secretKey);
-        return Keys.hmacShaKeyFor(KeyBytes);
+        return signingKey;
     }
 }

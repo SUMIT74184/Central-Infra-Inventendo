@@ -35,7 +35,6 @@ public class User implements UserDetails {
     @Column(nullable = false)
     private String firstName;
 
-    @Column(nullable = false)
     private String lastName;
 
     @Column(nullable = true)
@@ -78,6 +77,11 @@ public class User implements UserDetails {
     @Column(nullable = false)
     @Builder.Default
     private boolean accountNonLocked = true;
+
+    /** True once the person has proved they own the address (link in email, invitation, or a provider that verifies it). */
+    @Column(name = "email_verified", nullable = false)
+    @Builder.Default
+    private boolean emailVerified = false;
 
     @Column(name = "created_at")
     private LocalDateTime createdAt;

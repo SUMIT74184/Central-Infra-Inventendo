@@ -44,7 +44,7 @@ public class WarehouseServiceImpl implements WarehouseService {
 
         if (warehouseRepository.existsByWarehouseCodeAndTenantId(
                 req.getWarehouseCode(), tenantId)) {
-            throw new RuntimeException("Warehouse with code " + req.getWarehouseCode() + "already exists");
+            throw new DuplicateWarehouseException("You already have a warehouse with code " + req.getWarehouseCode());
 
         }
 

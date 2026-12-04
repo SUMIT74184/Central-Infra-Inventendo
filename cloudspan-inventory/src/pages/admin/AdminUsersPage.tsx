@@ -35,6 +35,8 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import apiClient from "@/api/client";
 import useAuthStore from "@/stores/authStore";
+import InviteUserDialog from "@/components/dialogs/InviteUserDialog";
+import PendingInvitations from "@/components/admin/PendingInvitations";
 
 interface User {
   id: string;
@@ -56,6 +58,7 @@ const AdminUsersPage: React.FC = () => {
   
   // Modals state
   const [showAddModal, setShowAddModal] = useState(false);
+  const [showInviteModal, setShowInviteModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   
@@ -126,11 +129,11 @@ const AdminUsersPage: React.FC = () => {
 
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newUserForm.email || !newUserForm.firstName || !newUserForm.lastName || !newUserForm.password) {
+    if (!newUserForm.email || !newUserForm.firstName || !newUserForm.password) {
       toast({
         variant: "destructive",
         title: "Validation Error",
-        description: "All fields are required.",
+        description: "Name, email and password are required.",
       });
       return;
     }
@@ -293,10 +296,20 @@ const AdminUsersPage: React.FC = () => {
           </h1>
           <p className="text-sm text-muted-foreground">Manage and invite users to your organization</p>
         </div>
-        <Button onClick={() => setShowAddModal(true)} className="flex items-center gap-1.5 self-start sm:self-auto">
-          <UserPlus className="h-4 w-4" /> Add User
-        </Button>
+        <div className="flex gap-2 self-start sm:self-auto">
+          {/* For people without email (e.g. a shared warehouse login), an admin can still set a password directly */}
+          <Button variant="outline" onClick={() => setShowAddModal(true)} className="flex items-center gap-1.5">
+            Add with password
+          </Button>
+          <Button onClick={() => setShowInviteModal(true)} className="flex items-center gap-1.5">
+            <UserPlus className="h-4 w-4" /> Invite user
+          </Button>
+        </div>
       </div>
+
+      <PendingInvitations />
+
+      <InviteUserDialog open={showInviteModal} onOpenChange={setShowInviteModal} tenants={tenants} />
 
       <div className="relative max-w-md">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />

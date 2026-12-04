@@ -2,13 +2,19 @@ server:
   port: 8080
 
 spring:
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:localhost}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
   cloud:
     gateway:
       globalcors:
         add-to-simple-url-handler-mapping: true
         corsConfigurations:
           '[/**]':
-            allowedOrigins: 
+            allowedOrigins:
+              - "${PUBLIC_URL:http://localhost:3000}"
               - "http://localhost:5173"
               - "http://localhost:3000"
               - "http://localhost:3001"
@@ -22,6 +28,19 @@ spring:
       default-filters:
         - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials, RETAIN_FIRST
       routes:
+        # Sign-in and account-recovery endpoints: at most 10 quick attempts, then 1 per second, per client IP.
+        - id: auth-sign-in
+          uri: ${AUTH_SERVICE_URL:http://auth-service:8081}
+          predicates:
+            - Path=/api/auth/login,/api/auth/register,/api/auth/refresh,/api/auth/password/**,/api/auth/email/**,/api/auth/invitations/accept,/api/auth/invitations/preview
+          filters:
+            - name: RequestRateLimiter
+              args:
+                key-resolver: "#{@clientIpKeyResolver}"
+                redis-rate-limiter.replenishRate: 1
+                redis-rate-limiter.burstCapacity: 10
+                redis-rate-limiter.requestedTokens: 1
+
         - id: auth
           uri: ${AUTH_SERVICE_URL:http://auth-service:8081}
           predicates:

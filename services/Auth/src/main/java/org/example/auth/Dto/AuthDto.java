@@ -21,7 +21,8 @@ public class AuthDto {
         @NotBlank(message = "First name is required")
         private String firstName;
 
-        @NotBlank(message = "Last name is required")
+        /** Optional: many people have a single name. */
+        @Size(max = 100, message = "Last name is too long")
         private String lastName;
 
         @NotBlank(message = "Email is required")
@@ -32,11 +33,17 @@ public class AuthDto {
         @Size(min = 8, message = "Password must be at least 8 characters")
         private String password;
 
-        @NotBlank(message = "Tenant ID is required")
+        /** Sign-up: name of the new organisation. */
+        @Size(max = 120, message = "Organization name is too long")
+        private String organizationName;
+
+        /** Admin-created users only: which tenant of the admin's organisation they join. Ignored on sign-up. */
         private String tenantId;
 
+        /** Ignored: the organisation comes from the admin creating the user, or from sign-up. */
         private String orgId;
 
+        /** Admin-created users only. Ignored on sign-up, where the person becomes the organisation's admin. */
         private Set<Role> roles;
     }
 
@@ -69,6 +76,11 @@ public class AuthDto {
         private String email;
         private String tenantId;
         private Set<Role>roles;
+        private String firstName;
+        private String lastName;
+        private boolean emailVerified;
+        /** Sign-up only: true when no tokens are returned because the email must be confirmed first. */
+        private boolean verificationRequired;
 
     }
     @Data
@@ -108,4 +120,95 @@ public class AuthDto {
         private Boolean enabled;
     }
 
+
+    // ------------------------------------------------------------------ account recovery & invitations
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class EmailRequest {
+        @NotBlank(message = "Email is required")
+        @Email(message = "Please provide a valid email address")
+        private String email;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class TokenRequest {
+        @NotBlank(message = "The link is incomplete")
+        private String token;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class ResetPasswordRequest {
+        @NotBlank(message = "The link is incomplete")
+        private String token;
+        @NotBlank(message = "Password is required")
+        @Size(min = 8, max = 128, message = "Password must be 8 to 128 characters")
+        private String newPassword;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class InviteRequest {
+        @NotBlank(message = "Email is required")
+        @Email(message = "Please provide a valid email address")
+        private String email;
+        /** Defaults to STAFF. */
+        private Role role;
+        /** Tenant of the admin's organisation to join; defaults to the admin's own tenant. */
+        private String tenantId;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class AcceptInviteRequest {
+        @NotBlank(message = "The invitation link is incomplete")
+        private String token;
+        @NotBlank(message = "Name is required")
+        @Size(max = 100)
+        private String firstName;
+        @Size(max = 100)
+        private String lastName;
+        @NotBlank(message = "Password is required")
+        @Size(min = 8, max = 128, message = "Password must be 8 to 128 characters")
+        private String password;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class InvitationView {
+        private String id;
+        private String email;
+        private String tenantId;
+        private String tenantName;
+        private Role role;
+        private String invitedBy;
+        private java.time.LocalDateTime createdAt;
+        private java.time.LocalDateTime expiresAt;
+        private boolean expired;
+        /** Returned to the admin who created it, so the link can be shared by hand if email isn't set up. */
+        private String inviteUrl;
+        private boolean emailSent;
+    }
+
+    /** What the sign-in and sign-up pages need to know before anyone is signed in. */
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class AuthOptions {
+        private java.util.List<String> providers;
+        private boolean emailEnabled;
+        private boolean emailVerificationRequired;
+        private int passwordMinLength;
+        private boolean passwordRequireComplexity;
+    }
 }

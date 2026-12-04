@@ -11,10 +11,10 @@ spring:
     name: order-service
 
   datasource:
-    url: jdbc:mysql://mysql:3306/order_db
-    username: root
-    password: root
-    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:postgresql://postgres:5432/order_db
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:postgres}
+    driver-class-name: org.postgresql.Driver
 
   # Schema is owned by Flyway (src/main/resources/db/migration); Hibernate only validates it.
   # Databases created earlier by ddl-auto=update are baselined at V1 on first start.
@@ -29,7 +29,7 @@ spring:
     show-sql: false
     properties:
       hibernate:
-        dialect: org.hibernate.dialect.MySQLDialect
+        dialect: org.hibernate.dialect.PostgreSQLDialect
         format_sql: true
 
   kafka:

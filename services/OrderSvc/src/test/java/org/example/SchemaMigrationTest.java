@@ -5,14 +5,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
-import org.testcontainers.containers.MySQLContainer;
+import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Boots the service against an empty MySQL: Flyway must create the schema and Hibernate
+ * Boots the service against an empty PostgreSQL: Flyway must create the schema and Hibernate
  * (ddl-auto=validate) must accept it. Fails if an entity changes without a migration.
  */
 @Testcontainers
@@ -25,7 +25,7 @@ class SchemaMigrationTest {
 
     @Container
     @ServiceConnection
-    static MySQLContainer<?> mysql = new MySQLContainer<>("mysql:8.0").withDatabaseName("order_db");
+    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine").withDatabaseName("order_db");
 
     @Autowired
     Flyway flyway;

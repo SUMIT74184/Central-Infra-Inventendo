@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Creates a demo business with warehouses, products, a supplier, purchase orders and orders,
-# using only the public API (through the gateway). Safe to run more than once: each run creates
-# a new demo business.
+# using only the public API. Each run creates a new demo business, so on a self-hosted install
+# either run it before anyone signs up or set ALLOW_SIGNUPS=true in .env.
 #
-#   ./scripts/seed-demo.sh                 # against http://localhost:8000
+#   ./scripts/seed-demo.sh                 # against http://localhost:3000
 #   API_URL=https://my.host ./scripts/seed-demo.sh
 source "$(dirname "$0")/lib.sh"
 

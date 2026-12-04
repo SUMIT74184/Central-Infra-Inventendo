@@ -30,15 +30,19 @@ public class TenantService {
     private final OrganizationRepository organizationRepository;
     private final KafkaTemplate<String,String>kafkaTemplate;
     private final PlatformService platformService;
+    private final org.example.tenantmvc.Config.EditionSettings edition;
     private static final String Tenant_TOPIC = "tenant-events";
 
     @Transactional
     public Map<String, String> registerOrganization(String name, String contactEmail) {
         log.info("Registering organization: {} for email: {}", name, contactEmail);
         PlatformSettings settings = platformService.getSettings();
-        if (!settings.isAllowSignups()) {
-            throw new SecurityException("New organization sign-ups are currently closed. Contact " + settings.getSupportEmail() + ".");
+        if (!platformService.signupsOpen()) {
+            throw new SecurityException(edition.isCloud()
+                    ? "New organization sign-ups are currently closed. Contact " + settings.getSupportEmail() + "."
+                    : "This InventoryOS installation already has an organization. Ask its admin to add you as a user.");
         }
+        Tenant.SubscriptionTier tier = edition.isCloud() ? settings.getDefaultTier() : edition.selfHostedTier();
 
         // 1. Clean and slugify organization name
         String slug = name.toLowerCase().replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", "");
@@ -72,13 +76,13 @@ public class TenantService {
                 .tenantName(name + " Default Warehouse")
                 .contactEmail(contactEmail)
                 .status(Tenant.TenantStatus.ACTIVE)
-                .subscriptionTier(settings.getDefaultTier())
+                .subscriptionTier(tier)
                 .isTrial(false)
                 .databaseSchema("tenant_" + tenantCode)
                 .subscriptionStartDate(LocalDateTime.now())
                 .build();
         // A paid default plan with a trial period starts as a trial that later drops to Free
-        if (settings.getTrialDays() > 0 && PlanCatalog.of(settings.getDefaultTier()).monthlyPrice() > 0) {
+        if (edition.isCloud() && settings.getTrialDays() > 0 && PlanCatalog.of(tier).monthlyPrice() > 0) {
             tenant.setIsTrial(true);
             tenant.setSubscriptionEndDate(LocalDateTime.now().plusDays(settings.getTrialDays()));
         }
@@ -115,10 +119,11 @@ public class TenantService {
         // The plan belongs to the organization: a new tenant inherits the org's tier and counts
         // against the org's tenant limit. Only a super admin may provision an explicit tier.
         List<Tenant> orgTenants = activeTenantsOf(activeOrgCode);
-        if (callerIsSuperAdmin && tenantDto.getSubscriptionTier() != null) {
+        if (edition.isCloud() && callerIsSuperAdmin && tenantDto.getSubscriptionTier() != null) {
             log.info("Super admin provisioning tenant with explicit tier {}", tenantDto.getSubscriptionTier());
         } else {
-            Tenant.SubscriptionTier orgTier = orgTenants.isEmpty() ? Tenant.SubscriptionTier.BASIC : orgTierOf(orgTenants);
+            Tenant.SubscriptionTier orgTier = edition.isSelfHosted() ? edition.selfHostedTier()
+                    : orgTenants.isEmpty() ? Tenant.SubscriptionTier.BASIC : orgTierOf(orgTenants);
             PlanCatalog.Plan plan = PlanCatalog.of(orgTier);
             if (plan.maxTenants() != PlanCatalog.UNLIMITED && orgTenants.size() >= plan.maxTenants()) {
                 throw new PlanLimitExceededException(String.format(
@@ -198,6 +203,23 @@ public class TenantService {
                 .map(this::mapToDto)
                 .collect(Collectors.toList());
 
+    }
+
+    /**
+     * Tenants the caller may see: every tenant for a super admin, their organisation's tenants for an
+     * org admin, otherwise only their own tenant. Identity headers come from the API gateway.
+     */
+    public List<TenantDto> getVisibleTenants(String roles, String orgCode, String tenantCode) {
+        if (isSuperAdmin(roles)) {
+            return getAllTenants();
+        }
+        if (hasRole(roles, "TENANT_ADMIN") && orgCode != null && !orgCode.isBlank()) {
+            return getTenantsByOrgCode(orgCode);
+        }
+        if (tenantCode == null || tenantCode.isBlank()) {
+            return List.of();
+        }
+        return tenantRepository.findByTenantCode(tenantCode).map(t -> List.of(mapToDto(t))).orElse(List.of());
     }
 
     @Transactional(readOnly = true)
@@ -342,6 +364,9 @@ public class TenantService {
     @Transactional
     @CacheEvict(value = "tenants", allEntries = true)
     public TenantDto changeSubscription(String tenantCode, Tenant.SubscriptionTier tier, String callerOrgCode, String callerRoles, String actor) {
+        if (edition.isSelfHosted()) {
+            throw new SecurityException("Plans can't be changed on a self-hosted installation; it uses SELF_HOSTED_PLAN.");
+        }
         Tenant target = tenantRepository.findByTenantCode(tenantCode)
                 .orElseThrow(() -> new TenantNotFoundException("Tenant not found with code: " + tenantCode));
 
@@ -382,6 +407,15 @@ public class TenantService {
     @Transactional
     @CacheEvict(value = "tenants", allEntries = true)
     public int reconcilePlanLimits() {
+        if (edition.isSelfHosted()) {
+            // Self-hosted: SELF_HOSTED_PLAN is authoritative for every organisation.
+            List<Tenant> all = tenantRepository.findAll();
+            all.forEach(t -> {
+                t.setSubscriptionTier(edition.selfHostedTier());
+                t.setIsTrial(false);
+                t.setSubscriptionEndDate(null);
+            });
+        }
         List<Tenant> drifted = tenantRepository.findAll().stream()
                 .filter(t -> !PlanCatalog.limitsMatch(t))
                 .toList();
@@ -614,9 +648,11 @@ public class TenantService {
     }
 
     @Transactional(readOnly = true)
-    public Map<String, Object> getPlatformDashboard() {
-        log.info("Computing platform system administration dashboard metrics");
-        List<Tenant> tenants = tenantRepository.findAll();
+    /** Super admins see the whole platform; an org admin sees the same figures for their organisation only. */
+    public Map<String, Object> getPlatformDashboard(String roles, String orgCode) {
+        log.info("Computing dashboard metrics");
+        List<Tenant> tenants = isSuperAdmin(roles) ? tenantRepository.findAll()
+                : (orgCode != null && !orgCode.isBlank()) ? tenantRepository.findByOrgCode(orgCode) : List.of();
 
         long totalTenants = tenants.size();
         long activeTenants = tenants.stream().filter(t -> t.getStatus() == Tenant.TenantStatus.ACTIVE).count();

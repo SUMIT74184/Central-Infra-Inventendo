@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import { useEdition } from "@/hooks/usePlatform";
 import { Link } from "react-router-dom";
 import {
   BarChart3, TrendingUp, Package, ShoppingCart, DollarSign, Activity, AlertTriangle,
@@ -34,6 +35,7 @@ const rate = (part: number, whole: number) => (whole === 0 ? 0 : (part / whole) 
 
 /** Tenant analytics, computed from the tenant's own orders, inventory and warehouses. */
 const AdminAnalyticsPage: React.FC = () => {
+  const { isCloud } = useEdition();
   const [period, setPeriod] = useState<Period>("30d");
   const tenantId = useAuthStore((s) => s.tenantId);
 
@@ -176,7 +178,7 @@ const AdminAnalyticsPage: React.FC = () => {
             You're on the {plan?.name ?? "Free"} plan. Upgrade to unlock revenue trends, order status and weekday breakdowns,
             warehouse utilization and top products.
           </p>
-          <Button asChild><Link to="/admin/billing">View plans</Link></Button>
+          {isCloud && <Button asChild><Link to="/admin/billing">View plans</Link></Button>}
         </div>
       ) : (
         <>

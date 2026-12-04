@@ -36,9 +36,14 @@ public class AuthService {
     private final KafkaTemplate<String, String> kafkaTemplate;
     private final UserDetailsServiceImpl userDetailsService;
     private final TenantPlanClient tenantPlanClient;
+    private final AccountEmails accountEmails;
+    private final org.example.auth.Util.SessionRevocation sessionRevocation;
+
+    @org.springframework.beans.factory.annotation.Value("${INVENTORYOS_EDITION:self-hosted}")
+    private String edition;
 
     /** Enforces the platform password policy set in System Settings. */
-    private void enforcePasswordPolicy(String password) {
+    void enforcePasswordPolicy(String password) {
         if (password == null) return;
         TenantPlanClient.PasswordPolicy policy = tenantPlanClient.passwordPolicy();
         if (password.length() < policy.minLength()) {
@@ -104,7 +109,7 @@ public class AuthService {
     }
 
     /** Rejects adding a user when the tenant is already at its plan's team-member limit. */
-    private void enforceUserLimit(String tenantId) {
+    void enforceUserLimit(String tenantId) {
         if (tenantId == null || tenantId.isBlank()) return;
         int maxUsers = tenantPlanClient.limitFor(tenantId, "maxUsers");
         if (maxUsers == TenantPlanClient.UNLIMITED) return;
@@ -116,40 +121,80 @@ public class AuthService {
         }
     }
 
+    /**
+     * Public sign-up: creates a new organisation (with its first tenant) and makes the person its admin.
+     * Roles, tenant and organisation in the request are ignored; people join an existing organisation
+     * only when one of its admins adds them (POST /api/auth/users).
+     */
     @Transactional
     public AuthDto.AuthResponse register(Register request) {
         if (userRepository.existsByEmail(request.getEmail())) {
             throw new IllegalArgumentException("Email already registered");
         }
         enforcePasswordPolicy(request.getPassword());
-        enforceUserLimit(request.getTenantId());
+        String organizationName = firstNonBlank(request.getOrganizationName(), request.getTenantId());
+        if (organizationName == null) {
+            throw new IllegalArgumentException("Organization name is required");
+        }
 
-        Set<Role> roles = (request.getRoles() != null && !request.getRoles().isEmpty())
-                ? request.getRoles()
-                : Set.of(Role.STAFF);
+        TenantPlanClient.Organization org = tenantPlanClient.registerOrganization(organizationName.trim(), request.getEmail());
 
         User user = User.builder()
                 .email(request.getEmail())
                 .password(passwordEncoder.encode(request.getPassword()))
                 .firstName(request.getFirstName())
                 .lastName(request.getLastName())
-                .tenantId(request.getTenantId())
-                .orgId(request.getOrgId())
-                .roles(roles)
+                .tenantId(org.tenantCode())
+                .orgId(org.orgCode())
+                .roles(Set.of(Role.TENANT_ADMIN))
                 .enabled(true)
                 .accountNonLocked(true)
+                .emailVerified(false)
                 .build();
 
         User savedUser = userRepository.save(user);
-        log.info("New user registered: {} for tenant: {}", savedUser.getEmail(), savedUser.getTenantId());
+        log.info("New organization {} registered by {}", org.orgCode(), savedUser.getEmail());
 
         publishEvent("user.registered", buildUserEventPayload(savedUser));
+        accountEmails.sendVerification(savedUser);
 
-        String accessToken = jwtUtil.generateAccessToken(savedUser);
-        String refreshToken = jwtUtil.generateRefreshToken(savedUser);
-        cacheRefreshToken(savedUser.getId(), refreshToken);
+        if (accountEmails.verificationRequired()) {
+            // Sign-in waits until the address is confirmed.
+            return AuthDto.AuthResponse.builder()
+                    .userId(savedUser.getId())
+                    .email(savedUser.getEmail())
+                    .tenantId(savedUser.getTenantId())
+                    .roles(savedUser.getRoles())
+                    .emailVerified(false)
+                    .verificationRequired(true)
+                    .build();
+        }
+        return issueTokens(savedUser);
+    }
 
-        return buildAuthResponse(savedUser, accessToken, refreshToken);
+    /** Signs the user in: new access + refresh token. */
+    AuthDto.AuthResponse issueTokens(User user) {
+        String accessToken = jwtUtil.generateAccessToken(user);
+        String refreshToken = jwtUtil.generateRefreshToken(user);
+        cacheRefreshToken(user.getId(), refreshToken);
+        return buildAuthResponse(user, accessToken, refreshToken);
+    }
+
+    private static String firstNonBlank(String a, String b) {
+        if (a != null && !a.isBlank()) return a;
+        if (b != null && !b.isBlank()) return b;
+        return null;
+    }
+
+    /** Roles an admin may hand out. Only a super admin can create another super admin. */
+    static void assertCanGrant(Set<Role> roles, boolean callerIsSuperAdmin) {
+        if (roles != null && roles.contains(Role.SUPER_ADMIN) && !callerIsSuperAdmin) {
+            throw new SecurityException("Only a platform administrator can grant the SUPER_ADMIN role");
+        }
+    }
+
+    private boolean selfHosted() {
+        return !"cloud".equalsIgnoreCase(edition == null ? "" : edition.trim());
     }
 
     public AuthDto.AuthResponse login(AuthDto.LoginRequest request) {
@@ -162,6 +207,12 @@ public class AuthService {
 
         User user = userRepository.findByEmail(request.getEmail())
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
+        if (selfHosted() && user.getRoles().contains(Role.SUPER_ADMIN)) {
+            throw new SecurityException("Super-admin accounts are only used by InventoryOS Cloud");
+        }
+        if (!user.isEmailVerified() && accountEmails.verificationRequired()) {
+            throw new EmailNotVerifiedException("Confirm your email address first. We've sent you a link; you can ask for a new one below.");
+        }
 
         String accessToken = jwtUtil.generateAccessToken(user);
         String refreshToken = jwtUtil.generateRefreshToken(user);
@@ -336,6 +387,9 @@ public class AuthService {
                 .email(user.getEmail())
                 .tenantId(user.getTenantId())
                 .roles(user.getRoles())
+                .firstName(user.getFirstName())
+                .lastName(user.getLastName())
+                .emailVerified(user.isEmailVerified())
                 .build();
     }
 
@@ -375,10 +429,14 @@ public class AuthService {
         // Roles and Enabled can only be updated by admins
         if (isSuperAdmin || (isTenantAdmin && isSameTenant)) {
             if (request.getRoles() != null && !request.getRoles().isEmpty()) {
+                assertCanGrant(request.getRoles(), isSuperAdmin);
                 user.setRoles(request.getRoles());
             }
             if (request.getEnabled() != null) {
                 user.setEnabled(request.getEnabled());
+                if (!request.getEnabled()) {
+                    sessionRevocation.revokeAll(user.getId());
+                }
             }
         }
 
@@ -412,36 +470,42 @@ public class AuthService {
         }
 
         userRepository.delete(user);
+        sessionRevocation.revokeAll(user.getId());
         evictTenantUsersCache(user.getTenantId());
         log.info("User {} deleted by {}", id, callerEmail);
         publishEvent("user.deleted", buildUserEventPayload(user));
     }
 
     /**
+     * The tenant an admin is adding someone to: the one they asked for if it really belongs to their
+     * organisation (not merely shares a name prefix), otherwise their own.
+     */
+    String resolveTargetTenant(String requested, String adminTenantId, String adminOrgId, boolean callerIsSuperAdmin) {
+        if (requested == null || requested.isBlank() || "placeholder".equalsIgnoreCase(requested)) {
+            return adminTenantId;
+        }
+        String tenant = requested.trim();
+        if (tenant.equals(adminTenantId)) return tenant;
+        if (callerIsSuperAdmin) {
+            if (tenantPlanClient.orgOf(tenant) == null) throw new IllegalArgumentException("Unknown tenant " + tenant);
+            return tenant;
+        }
+        if (adminOrgId != null && !adminOrgId.isBlank() && adminOrgId.equals(tenantPlanClient.orgOf(tenant))) {
+            return tenant;
+        }
+        throw new SecurityException("Tenant boundary violation: you do not have permission to assign users to tenant " + tenant);
+    }
+
+    /**
      * Register a new user in the admin's tenant — called from POST /api/auth/users.
      */
     @Transactional
-    public User registerUserFromAdmin(Register request, String adminTenantId, String adminOrgId) {
+    public User registerUserFromAdmin(Register request, String adminTenantId, String adminOrgId, boolean callerIsSuperAdmin) {
         if (userRepository.existsByEmail(request.getEmail())) {
             throw new IllegalArgumentException("Email already registered");
         }
 
-        // Under hierarchical tenancy, we allow specifying the tenantId as long as it starts with orgId + "-"
-        String targetTenantId = adminTenantId;
-        if (request.getTenantId() != null && !request.getTenantId().trim().isEmpty() && !"placeholder".equalsIgnoreCase(request.getTenantId())) {
-            String requestedTenant = request.getTenantId().trim();
-            // Validate prefix
-            if (adminOrgId != null && !adminOrgId.trim().isEmpty()) {
-                if (requestedTenant.startsWith(adminOrgId + "-") || requestedTenant.equals(adminTenantId)) {
-                    targetTenantId = requestedTenant;
-                } else {
-                    throw new SecurityException("Tenant boundary violation: you do not have permission to assign users to tenant " + requestedTenant);
-                }
-            } else {
-                // Fallback for legacy admin: they can only assign to their own tenant
-                targetTenantId = adminTenantId;
-            }
-        }
+        String targetTenantId = resolveTargetTenant(request.getTenantId(), adminTenantId, adminOrgId, callerIsSuperAdmin);
 
         enforcePasswordPolicy(request.getPassword());
         enforceUserLimit(targetTenantId);
@@ -449,6 +513,7 @@ public class AuthService {
         Set<Role> roles = (request.getRoles() != null && !request.getRoles().isEmpty())
                 ? request.getRoles()
                 : Set.of(Role.STAFF);
+        assertCanGrant(roles, callerIsSuperAdmin);
 
         User user = User.builder()
                 .email(request.getEmail())
@@ -460,6 +525,7 @@ public class AuthService {
                 .roles(roles)
                 .enabled(true)
                 .accountNonLocked(true)
+                .emailVerified(true)
                 .build();
 
         User savedUser = userRepository.save(user);

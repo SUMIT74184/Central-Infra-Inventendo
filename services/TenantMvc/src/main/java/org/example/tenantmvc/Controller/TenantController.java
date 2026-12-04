@@ -41,27 +41,21 @@ public class TenantController {
     }
 
     @GetMapping("/dashboard")
-    public ResponseEntity<Map<String, Object>> getPlatformDashboard() {
-        log.info("Request to get platform dashboard metrics");
-        return ResponseEntity.ok(tenantService.getPlatformDashboard());
+    public ResponseEntity<Map<String, Object>> getPlatformDashboard(
+            @RequestHeader(value = "X-User-Roles", required = false) String roles,
+            @RequestHeader(value = "X-Org-Id", required = false) String orgCode) {
+        log.info("Request to get dashboard metrics");
+        return ResponseEntity.ok(tenantService.getPlatformDashboard(roles, orgCode));
     }
 
+    /** Super admins: every tenant. Org admins: their organisation's tenants. Others: their own tenant. */
     @GetMapping
-    public ResponseEntity<List<TenantDto>> getAllTenants() {
-        log.info("Request to get all tenants");
-        List<TenantDto> tenants = tenantService.getAllTenants();
-        return ResponseEntity.ok(tenants);
-    }
-
-    @PostMapping("/organization/register")
-    public ResponseEntity<Map<String, String>> registerOrganization(@RequestBody Map<String, String> request) {
-        String name = request.get("name");
-        String contactEmail = request.get("contactEmail");
-        if (name == null || name.isEmpty() || contactEmail == null || contactEmail.isEmpty()) {
-            return ResponseEntity.badRequest().build();
-        }
-        Map<String, String> result = tenantService.registerOrganization(name, contactEmail);
-        return ResponseEntity.status(HttpStatus.CREATED).body(result);
+    public ResponseEntity<List<TenantDto>> getAllTenants(
+            @RequestHeader(value = "X-User-Roles", required = false) String roles,
+            @RequestHeader(value = "X-Org-Id", required = false) String orgCode,
+            @RequestHeader(value = "X-Tenant-Id", required = false) String tenantCode) {
+        log.info("Request to list tenants");
+        return ResponseEntity.ok(tenantService.getVisibleTenants(roles, orgCode, tenantCode));
     }
 
     @GetMapping("/org/{orgCode}")

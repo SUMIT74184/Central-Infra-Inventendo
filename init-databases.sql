@@ -9,5 +9,5 @@ CREATE DATABASE tenant_db;
 CREATE DATABASE warehousedb;
 CREATE DATABASE billing_db;
 CREATE DATABASE alert_db;
--- order_db is in MySQL, but we can add it here too if we ever switch
+-- order service
 CREATE DATABASE order_db;

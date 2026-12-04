@@ -26,6 +26,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtUtil jwtUtil;
     private final UserDetailsServiceImpl userDetailsService;
     private final RedisTemplate<String,String>redisTemplate;
+    private final SessionRevocation sessionRevocation;
 
 
     protected void doFilterInternal(
@@ -69,7 +70,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             if (userEmail!=null && SecurityContextHolder.getContext().getAuthentication()==null){
                 UserDetails userDetails = userDetailsService.loadUserByUsername(userEmail);
 
-                if(jwtUtil.isTokenValid(jwt,userDetails.getUsername())){
+                // Valid signature/expiry/type, account still enabled, and not signed out everywhere since issued
+                if(jwtUtil.isTokenValid(jwt,userDetails.getUsername())
+                        && userDetails.isEnabled()
+                        && !sessionRevocation.isRevoked(jwtUtil.extractUserId(jwt), jwtUtil.extractClaim(jwt, io.jsonwebtoken.Claims::getIssuedAt))){
                     /* * Parameters:
                      *   1. principal = the UserDetails (who they are)
                             *   2. credentials = null (we don't need password after JWT validation)

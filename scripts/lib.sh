@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Shared helpers for seed-demo.sh and smoke-test.sh. Talks to the API gateway only.
+# Shared helpers for seed-demo.sh and smoke-test.sh. Talks to the public URL only (the web UI's
+# nginx forwards /api to the gateway), exactly like a browser.
 set -euo pipefail
 
-API="${API_URL:-http://localhost:8000}"
+API="${API_URL:-http://localhost:${FRONTEND_PORT:-3000}}"
 TOKEN=""
 TENANT=""
 
@@ -35,7 +36,12 @@ api() {
   [[ -n "$TOKEN" ]] && args+=(-H "Authorization: Bearer $TOKEN")
   [[ -n "$TENANT" ]] && args+=(-H "X-Tenant-Id: $TENANT")
   [[ -n "$body" ]] && args+=(--data "$body")
-  out=$(curl "${args[@]}") || { echo 000 > "$STATUS_FILE"; echo ""; return 0; }
+  # Sign-in endpoints are rate limited per IP (10, then 1/s): wait and retry instead of failing.
+  for attempt in 1 2 3 4 5 6; do
+    out=$(curl "${args[@]}") || { echo 000 > "$STATUS_FILE"; echo ""; return 0; }
+    [[ "${out##*$'\n'}" == 429 ]] || break
+    sleep $((attempt * 2))
+  done
   echo "${out##*$'\n'}" > "$STATUS_FILE"
   printf '%s' "${out%$'\n'*}"
 }
@@ -54,20 +60,18 @@ api_ok() {
 wait_for_api() {
   echo -n "Waiting for the API at $API "
   for _ in $(seq 1 90); do
-    if curl -fsS "$API/actuator/health" 2>/dev/null | grep -q '"UP"'; then echo " ready"; return 0; fi
+    if curl -fsS "$API/api/v1/tenants/platform/public-settings" 2>/dev/null | grep -q '"edition"'; then echo " ready"; return 0; fi
     echo -n "."; sleep 2
   done
   echo; echo "The API did not become healthy. Check: docker compose ps" >&2; exit 1
 }
 
-# create_business NAME EMAIL PASSWORD → registers org + admin user, logs in, sets TOKEN and TENANT
+# create_business NAME EMAIL PASSWORD → signs up a new organization and its admin, logs in,
+# sets TOKEN and TENANT. On a self-hosted install only the first sign-up is allowed unless
+# ALLOW_SIGNUPS=true is set in .env.
 create_business() {
-  local name="$1" email="$2" password="$3" org
-  org=$(api_ok POST /api/v1/tenants/organization/register "{\"name\":\"$name\",\"contactEmail\":\"$email\"}")
-  local org_code tenant_code
-  org_code=$(json_get "$org" orgCode)
-  tenant_code=$(json_get "$org" tenantCode)
-  api_ok POST /api/auth/register "{\"firstName\":\"Demo\",\"lastName\":\"Admin\",\"email\":\"$email\",\"password\":\"$password\",\"tenantId\":\"$tenant_code\",\"orgId\":\"$org_code\",\"roles\":[\"TENANT_ADMIN\"]}" >/dev/null
+  local name="$1" email="$2" password="$3"
+  api_ok POST /api/auth/register "{\"firstName\":\"Demo\",\"email\":\"$email\",\"password\":\"$password\",\"organizationName\":\"$name\"}" >/dev/null
   login "$email" "$password"
 }
 

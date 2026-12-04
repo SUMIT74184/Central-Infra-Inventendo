@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback } from "react";
+import { useEdition } from "@/hooks/usePlatform";
 import { useNavigate } from "react-router-dom";
 import {
   CommandDialog,
@@ -37,12 +38,13 @@ const quickLinks = [
   { label: "Warehouses", path: "/dashboard/warehouses", icon: Warehouse },
   { label: "Movements", path: "/dashboard/movements", icon: ArrowLeftRight },
   { label: "Alerts", path: "/dashboard/alerts", icon: Bell },
-  { label: "Billing", path: "/dashboard/billing", icon: CreditCard },
+  { label: "Billing", path: "/dashboard/billing", icon: CreditCard, cloudOnly: true },
   { label: "Settings", path: "/dashboard/settings", icon: Settings },
 ];
 
 const GlobalSearch: React.FC<GlobalSearchProps> = ({ open, onOpenChange }) => {
   const navigate = useNavigate();
+  const { billingEnabled } = useEdition();
 
   // Fetch data for search
   const { data: inventoryPage } = useInventory(0, 100);
@@ -68,7 +70,7 @@ const GlobalSearch: React.FC<GlobalSearchProps> = ({ open, onOpenChange }) => {
 
         {/* Quick Navigation */}
         <CommandGroup heading="Pages">
-          {quickLinks.map((link) => (
+          {quickLinks.filter((link) => billingEnabled || !("cloudOnly" in link && link.cloudOnly)).map((link) => (
             <CommandItem
               key={link.path}
               value={`page ${link.label}`}

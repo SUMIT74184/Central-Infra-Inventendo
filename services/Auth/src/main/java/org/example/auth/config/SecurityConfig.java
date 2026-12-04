@@ -40,6 +40,7 @@ import java.util.*;
  *                        = only ADMIN role can call it.
  */
 @Configuration
+@org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity // without this every @PreAuthorize is ignored
 @RequiredArgsConstructor
 public class SecurityConfig {
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
@@ -124,7 +125,15 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/api/auth/register",
                                 "/api/auth/login",
-                                "/api/auth/register",
+                                "/api/auth/refresh",
+                                "/api/auth/options",
+                                "/api/auth/password/forgot",
+                                "/api/auth/password/reset",
+                                "/api/auth/email/verify",
+                                "/api/auth/email/resend",
+                                "/api/auth/invitations/preview",
+                                "/api/auth/invitations/accept",
+                                "/api/auth/oauth2/error",
                                 "/actuator/health",
                                 "/error",
                                 "/oauth2/**",

@@ -1,0 +1,31 @@
+# Local development only: publishes the gateway, every service and the infrastructure on
+# 127.0.0.1 (never on your network), so the Vite dev server, IDE debuggers and DB tools can reach them.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+#
+# Do not use this file on a server.
+services:
+  api-gateway:
+    ports: [ "127.0.0.1:8000:8080" ]
+  auth-service:
+    ports: [ "127.0.0.1:8081:8081" ]
+  inventory-service:
+    ports: [ "127.0.0.1:8080:8081" ]
+  movement-service:
+    ports: [ "127.0.0.1:8082:8082" ]
+  order-service:
+    ports: [ "127.0.0.1:8083:8082" ]
+  tenant-service:
+    ports: [ "127.0.0.1:8084:8084" ]
+  warehouse-service:
+    ports: [ "127.0.0.1:8085:8080" ]
+  billing-service:
+    ports: [ "127.0.0.1:8086:8086" ]
+  alert-service:
+    ports: [ "127.0.0.1:8087:8087" ]
+  postgres:
+    ports: [ "127.0.0.1:5433:5432" ]
+  redis:
+    ports: [ "127.0.0.1:6379:6379" ]
+  kafka:
+    ports: [ "127.0.0.1:9092:9092" ]

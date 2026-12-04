@@ -1,5 +1,5 @@
 import React, { createContext, useContext } from "react";
-import { useAuthStore, type AuthUser, type UserRole, type RegisterPayload } from "@/stores/authStore";
+import { useAuthStore, type AuthUser, type UserRole, type RegisterPayload, type AuthResponseData } from "@/stores/authStore";
 
 interface AuthContextType {
   user: AuthUser | null;
@@ -11,7 +11,7 @@ interface AuthContextType {
   /** Real backend password login */
   login: (email: string, password: string) => Promise<void>;
   /** Real backend registration */
-  register: (payload: RegisterPayload) => Promise<void>;
+  register: (payload: RegisterPayload) => Promise<AuthResponseData>;
   /** Calls /api/auth/logout and clears local state */
   logout: () => Promise<void>;
   /** Role helpers */

@@ -35,8 +35,12 @@ const AuthCallbackPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const accessToken = searchParams.get("access_token");
-    const refreshToken = searchParams.get("refresh_token");
+    // Tokens arrive in the URL fragment (never sent to servers); query parameters are the old format.
+    const fragment = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+    const accessToken = fragment.get("access_token") ?? searchParams.get("access_token");
+    const refreshToken = fragment.get("refresh_token") ?? searchParams.get("refresh_token");
+    // Remove the tokens from the address bar and browser history.
+    window.history.replaceState(null, "", window.location.pathname);
 
     if (!accessToken) {
       setError("No access token provided. Authentication failed.");

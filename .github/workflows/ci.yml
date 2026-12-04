@@ -37,7 +37,7 @@ jobs:
           java-version: "17"
           cache: maven
           cache-dependency-path: ${{ matrix.service }}/pom.xml
-      # Tests use Testcontainers (real PostgreSQL / MySQL / Redis / Redpanda); Docker is preinstalled on the runner.
+      # Tests use Testcontainers (real PostgreSQL / Redis / Redpanda); Docker is preinstalled on the runner.
       - name: Build and test
         working-directory: ${{ matrix.service }}
         run: mvn -B -ntp verify
@@ -79,10 +79,16 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - name: Start the stack
+      - name: Start the stack (self-hosted edition)
         run: |
-          cp .env.example .env
+          ./scripts/init-env.sh
+          # smoke-test and seed-demo each sign up a new organization
+          sed -i 's/^ALLOW_SIGNUPS=.*/ALLOW_SIGNUPS=true/' .env
           docker compose up -d --build --wait --wait-timeout 600
+      - name: Only the web UI is published
+        run: |
+          published=$(docker compose ps --format '{{.Service}} {{.Publishers}}' | grep -v '^frontend' | grep -c '0.0.0.0\|\[::\]' || true)
+          test "$published" = "0"
       - name: Smoke test
         run: ./scripts/smoke-test.sh
       - name: Seed demo data

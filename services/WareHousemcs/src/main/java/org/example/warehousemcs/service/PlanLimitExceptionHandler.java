@@ -17,4 +17,12 @@ public class PlanLimitExceptionHandler {
                 "error", "plan_limit_exceeded",
                 "message", ex.getMessage()));
     }
+
+    @ExceptionHandler(DuplicateWarehouseException.class)
+    public ResponseEntity<Map<String, Object>> handleDuplicate(DuplicateWarehouseException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                "status", HttpStatus.CONFLICT.value(),
+                "error", "duplicate_warehouse_code",
+                "message", ex.getMessage()));
+    }
 }

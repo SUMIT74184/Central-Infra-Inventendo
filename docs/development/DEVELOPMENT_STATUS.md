@@ -1,12 +1,12 @@
-# Development status — Phases 2, 3 and 4
+# Development status: Phases 0 to 4
 
 _Last updated: 2026-12-03. Covers the work on the open-source MVP roadmap from `plan.txt`._
 
 | Phase | Scope | Status |
 |---|---|---|
-| 0 | Decisions (licence, name, billing in Community, MySQL → Postgres, plan limits for self-hosters) | **Open: owner** |
-| 1 | Security (gateway JWT verification, header spoofing, published ports, secrets) | **Open: owner** |
-| 2 | One-command install | Done (MySQL consolidation waits on Phase 0) |
+| 0 | Decisions | Done (name, editions, PostgreSQL, self-hosted plan). **Licence still open: owner** |
+| 1 | Security | Done (see "Phases 0 and 1" below) |
+| 2 | One-command install | Done (orders moved to PostgreSQL in Phase 0) |
 | 3 | Correctness, Kafka reliability, tests, CI | Done |
 | 4 | Suppliers, purchase orders, goods receiving, CSV, low-stock alerts, batches/expiry | Done |
 | 5 | Repo clean-up and docs | **Open: owner** |
@@ -111,22 +111,100 @@ All in the existing inventory service (no new microservice); routed by the gatew
 
 ---
 
+## Phases 0 and 1: decisions and security
+
+### Decisions taken (2026-12-03)
+
+| Decision | Outcome | Where |
+|---|---|---|
+| Name | **InventoryOS** | README, compose, UI (already used the name) |
+| Editions | `INVENTORYOS_EDITION=self-hosted` (default) or `cloud` | gateway, auth, tenant service, UI |
+| Billing | Cloud only: `billing-service` runs under the compose profile `cloud`. On self-hosted the gateway answers `/api/billing/**` and plan changes with 404, and the UI hides Billing, Pricing and plan buttons | `docker-compose.yml`, `AccessPolicy`, `CloudOnly.tsx` |
+| Super-admin | Cloud only: super-admin accounts can't sign in on self-hosted, the gateway rejects their tokens, and the `/super-admin` pages redirect | `AuthService.login`, `JwtFilter` |
+| Self-hosted limits | Every organization is on `SELF_HOSTED_PLAN` (default `ENTERPRISE` = no limits; `BASIC`/`STANDARD`/`PREMIUM` apply those limits). Applied on start-up to existing tenants too | `EditionSettings`, `TenantService.reconcilePlanLimits` |
+| Self-hosted sign-up | The first sign-up creates the owner's organization; after that sign-up is closed unless `ALLOW_SIGNUPS=true` | `PlatformService.signupsOpen` |
+| Cloud limits | Unchanged (plan catalogue, super-admin settings) | |
+| Order database | MySQL → **PostgreSQL** (`order_db` in the shared instance); MySQL container removed | `services/OrderSvc` (V1 rewritten for PostgreSQL) |
+
+### Security fixes
+
+| # | Problem found | Risk | Fix |
+|---|---|---|---|
+| S1 | Gateway decoded the JWT **without checking signature or expiry** | Anyone could forge a token for any user, including super admin | `TokenVerifier`: HMAC signature, expiry, `tokenType=ACCESS`; signed-out tokens rejected via the Redis blacklist |
+| S2 | **Public `POST /api/auth/register` accepted `roles`, `tenantId`, `orgId`** | Anyone could sign up as `SUPER_ADMIN` or as admin/staff of any business | Sign-up always creates a new organization (internal call to the tenant service) with the person as its admin; request roles and tenant are ignored |
+| S3 | Org admins could grant `SUPER_ADMIN` (create user / edit user / edit themselves) | Privilege escalation | Only a super admin can grant it |
+| S4 | Org boundary was a **name-prefix check** (`tenant.startsWith(orgId + "-")`) | Admin of org `acme` could use tenants of `acme-101`, `acme-102`… (generated codes share the prefix) | Gateway and auth look up the tenant's real organization (cached 60 s; fail closed) |
+| S5 | Client-sent `X-User-Roles`, `X-Org-Id`, `X-User-Email` reached services; only one of `X-Tenant-Id` / `X-Tenant-Code` was checked; tenant codes in URL paths weren't checked | Header spoofing → super-admin endpoints; cross-tenant reads/writes | Gateway strips identity headers and sets them from the token; checks both tenant headers and tenants/orgs named in the path; uses the token's tenant when none is sent |
+| S6 | Tenant endpoints open to any signed-in user: list **all** tenants, platform dashboard (all orgs' MRR), change any tenant's status | Cross-organization data exposure | Tenant list and dashboard scoped to the caller's org; status/analytics/platform endpoints super-admin only; tenant changes org-admin only |
+| S7 | First-time Google/Facebook sign-ins all became users of a shared tenant `"default"` (as `TENANT_ADMIN` if a cookie said so); accounts were linked by email without checking the provider verified it | Users of different companies sharing data; account takeover via unverified email | Social sign-up creates the person's own organization; linking needs a verified email |
+| S8 | Auth's `tenant.created` listener created `admin@tenant-<id>.local` with password **`ChangeMe@123`** | Known default credentials (dormant: nothing published the event) | Listener removed |
+| S9 | Every service, PostgreSQL, MySQL, Redis (no password) and Kafka were published on all host interfaces | Bypass the gateway entirely | Only the web UI is published; `docker-compose.dev.yml` publishes the rest on 127.0.0.1 for development; Redis requires a password |
+| S10 | Default DB password and JWT secret in compose/config; the old secret is in git history | Forged tokens on any default install | No defaults (compose stops with a message); `scripts/init-env.sh` generates secrets; gateway and auth refuse empty, short, placeholder or **any previously committed** key |
+| S11 | Auth service accepted refresh tokens as access tokens | Long-lived (7-day) token usable as a session | Only `ACCESS` tokens authenticate |
+| S12 | OAuth callback put tokens in the URL query | Tokens in proxy/server logs and history | URL fragment, cleared from the address bar after reading |
+| S13 | Billing Kafka listeners swallowed exceptions | Lost payment/cancellation events | Rethrow → 3 retries → `<topic>.DLT` (now in every consuming service) |
+| S14 | No limit on sign-in attempts | Password guessing | 10 attempts then 1/s per client IP on login, register, refresh (Redis rate limiter) |
+| — | nginx | | `nosniff`, `X-Frame-Options: DENY`, strict referrer policy, no version banner |
+
+**Not changed (follow-ups):**
+- Services still trust the gateway's headers; network isolation is the control. A shared internal token or mTLS is the next step.
+- Access tokens last 24 h and live in `localStorage`.
+- **Cloud only:** the browser applies plan upgrades after payment (`PATCH /tenants/{code}/subscription`), so an org admin can call it directly without paying. The fix is to apply the tier from the verified Stripe/Razorpay webhook in the billing service. In the UI, only super admins see the tier menu on the Tenants page.
+- Customer invoices for orders live in the billing service, so they are not part of the self-hosted edition. If self-hosters need sales invoices, split them from subscription billing.
+
+### Verified on 2026-12-03 (self-hosted edition, fresh stack)
+- 12 containers healthy (no MySQL, no billing). Only the web UI is published; every other port is internal.
+- `smoke-test.sh`: **32/32** (8 access-control checks plus the 24 existing ones). `seed-demo.sh` succeeded. All dead-letter topics empty.
+- Sign-up sending `roles: [SUPER_ADMIN]`, `tenantId` and `orgId` → user created as `TENANT_ADMIN` of a new organization.
+- 15 quick failed logins → the 11th onwards get 429.
+- With `ALLOW_SIGNUPS=false` and an existing organization → sign-up 403 with an explanation; public settings report `allowSignups: false`.
+- The gateway image started with the old committed key exits: "JWT_SECRET is a publicly known example key".
+- nginx sends the security headers.
+- **Not run end to end:** the cloud edition (`--cloud`, billing profile); its pieces are covered by unit tests. No browser click-through yet.
+
+### Tests added
+Gateway 26 (`JwtFilterTest`, `AccessPolicyTest`, `JwtSecretValidatorTest`), auth 7 (`AuthServiceSecurityTest`), tenant 5 (`EditionRulesTest`), order boot test now on PostgreSQL. `smoke-test.sh` gained access-control checks (no token, forged token, internal endpoint, spoofed role header, other tenant, token tenant fallback, billing 404 on self-hosted, signed-out token). CI also fails if anything but the web UI is published.
+
+### Upgrading an existing installation
+1. Back up: `docker compose exec postgres pg_dumpall -U postgres > backup.sql`.
+2. Add the new variables to `.env` (`REDIS_PASSWORD`, a new `JWT_SECRET`, `INVENTORYOS_EDITION`, …). Compare with `.env.example`, or move the old file aside and run `./scripts/init-env.sh`. Keep `POSTGRES_PASSWORD` equal to the password the volume was created with.
+3. Orders start empty in PostgreSQL. The old MySQL volume is no longer used.
+4. Everyone signs in again (new signing key).
+
+---
+
+## Sign-in, sign-up and account recovery (2026-12-04)
+
+| Before | Now |
+|---|---|
+| Two-step login (email, then password); every failure said "Invalid credentials" (even rate limits, maintenance, server down); password had a 4-char client check | One screen: email, password with show/hide, "Forgot password?". Specific messages for wrong password, too many attempts, unconfirmed email (with "send a new link"), maintenance, server unreachable. Returns to the page you were on |
+| Sign-up: last name required, confirm-password field, password rules not shown; after sign-up you were sent to the login page | Last name optional; show/hide instead of confirm; the installation's password rules shown and ticked off as you type; terms checkbox on Cloud; signed in straight away (or "check your inbox" when `EMAIL_VERIFICATION=required`) |
+| No password recovery | `/forgot-password` → email with a 1-hour single-use link → `/reset-password`. Doesn't reveal whether an account exists. Resetting signs out every device |
+| Admins created users and had to share a password | **Invitations**: admin enters email + role (+ branch); the person sets their own name and password; 7-day single-use link; pending list with cancel. Works without email (copy the link). "Add with password" kept for people without email |
+| No email verification | Confirmation link on sign-up, banner until confirmed, `EMAIL_VERIFICATION=off/optional/required`. Invited, reset and social sign-in accounts count as confirmed. Existing accounts were marked confirmed by the migration |
+| Disabling or deleting a user left their sessions working for up to 24 h | Ends every session at once (gateway and auth check `user_revoked_before`) |
+| Google and Facebook buttons always shown | Only configured providers are shown (`GET /api/auth/options`) |
+
+Backend: `AccountController`, `AccountService`, `InvitationService`, `AccountEmails`, `MailService` (SMTP or log), `SessionRevocation`, migration `V2__email_verification_and_invitations.sql`, one JSON error format (`AuthExceptionHandler`). Account-recovery endpoints share the sign-in rate limit.
+Tests: auth 19 (11 new in `AccountFlowsTest`), gateway 27 (session revocation). The smoke test also covers the invitation flow, single use, staff can't invite, and disabled users signed out.
+
+**Bugs found while testing these flows (fixed):**
+- **Auth never enforced `@PreAuthorize`**: `@EnableMethodSecurity` was missing, so any signed-in staff member could create users (including admins) and read the platform `/admin/stats`. Enabled; a boot test now fails if it is ever switched off. Billing had the same gap: it now reads the gateway-verified identity (`GatewayIdentityFilter`) and enforces its rules.
+- **Identical tokens:** two sign-ins by the same user in the same second produced the same token, so signing out on one device signed out the other. Every token now has a unique `jti`.
+- **Last name:** sign-up rejected a missing last name even though it is optional.
+- **Warehouse codes were unique across the whole platform:** a second business couldn't use "WH-01", and the clash returned a 500. Migration V2 makes them unique per tenant; duplicates within a tenant return 409.
+- **Same-second session revocation:** a token from the same second as a disable or reset still worked. Now treated as revoked.
+
+Verified 2026-12-04 on a fresh self-hosted stack: smoke test **42/42** on three runs in a row, seed twice in a row, a full password reset through the log link (old session 401, old password refused, link single-use), all dead-letter topics empty.
+
+**Not done:** two-factor authentication; a "change password" form on the Settings page; branded HTML emails (plain text for now).
+
+---
+
 ## What is left for you
 
-### Phase 0: decisions
-1. Licence (AGPL-3.0 vs Apache-2.0).
-2. Name (Inventendo vs CloudSpan).
-3. Billing/super-admin in Community: on, off, or optional.
-4. Move orders from MySQL to PostgreSQL (one database to run and back up).
-5. **New:** plan limits apply to self-hosters too: a new organization gets the Free plan (1 warehouse, 100 SKUs, 1 user, 2,000 API calls/day). Decide whether the Community edition should default to unlimited.
-
-### Phase 1: security (must be done before the repo is public)
-- Gateway `JwtFilter` decodes the token **without verifying signature or expiry** (`api-gateway/.../JwtFilter.java`). Verify with the shared secret.
-- Strip client-supplied `X-Org-Id`, `X-User-Roles`, `X-User-Email` at the gateway; services trust them.
-- `X-Tenant-Id` is client-supplied; the gateway should derive it from the verified token (or check it belongs to the token's org).
-- Publish only `frontend` (and optionally the gateway) in `docker-compose.yml`; services, Postgres, MySQL, Redis and Kafka are reachable from the host today.
-- Remove hard-coded defaults for DB passwords and the JWT secret in `application*.yml` and compose; refuse to start with the example JWT secret. Rotate the JWT secret (it is in git history).
-- Billing and Auth Kafka listeners swallow exceptions (manual ack); the new dead-letter handling does not cover them yet.
+### Phase 0: one decision left
+1. Licence (AGPL-3.0 vs Apache-2.0). Add `LICENSE` in Phase 5.
 
 ### Phase 5: clean-up and docs
 - Remove `graphify-out/` (437 files), `image-1.png`, `*.md.resolved`, `agent.md`; merge `Readme.md` into `README.md`.
