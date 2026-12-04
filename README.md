@@ -1,166 +1,172 @@
+<div align="center">
+
+<img src="cloudspan-inventory/public/favicon.svg" width="72" height="72" alt="InventoryOS logo" />
+
 # InventoryOS
 
-> **Open-source, AI-assisted supply chain platform for small and medium businesses.**
-> Inventory, warehouses, purchasing, orders and stock movements in one self-hostable system, with an intelligence layer on top.
+**Open-source supply chain platform for small and medium businesses.**
 
-**Status:** pre-release (no `v0.1.0` yet). Core inventory and purchasing workflows work and are covered by tests, and the pre-release security hardening is done. Still open before going public: licence, community files and docs. See [Progress](#progress-against-the-plan).
+Inventory, warehouses, purchasing, orders and stock movements in one system you can host yourself, with rule-based agents that suggest what to do next.
 
----
+[Quick start](#quick-start) · [Features](#features) · [Architecture](#architecture) · [Configuration](#configuration) · [Project status](#project-status) · [Roadmap](#roadmap)
 
-## Contents
-
-- [Vision](#vision)
-- [Quick start](#quick-start)
-- [Progress against the plan](#progress-against-the-plan)
-- [Architecture](#architecture)
-- [Multi-tenancy model](#multi-tenancy-model)
-- [Authentication and roles](#authentication-and-roles)
-- [Events](#events)
-- [AI agents](#ai-agents)
-- [Frontend](#frontend)
-- [Testing and CI](#testing-and-ci)
-- [Security model](#security-model)
-- [Roadmap](#roadmap)
-- [Editions](#editions)
-- [Pricing (proposed)](#pricing-proposed)
-- [Decisions pending](#decisions-pending)
-- [Tech stack](#tech-stack)
-- [Repository layout](#repository-layout)
-- [Further documentation](#further-documentation)
+</div>
 
 ---
 
-## Vision
+> **Status: pre-release.** The core inventory and purchasing workflows work and are covered by automated tests, and the security hardening planned before release is complete. Before the first public release (`v0.1.0`), the licence, community files and deployment documentation still need to be finished. See [Project status](#project-status).
 
-InventoryOS aims to be a **modular supply chain operating platform** that a business can run on its own servers and keep full ownership of its data. It is meant to complement an existing ERP (Tally, Zoho, ERPNext…), not replace it.
+## Table of contents
 
-**Who it is for first:** distributors, wholesalers, e-commerce sellers and small manufacturers with 10–100 employees and one or more warehouses who still run inventory on spreadsheets. The first market is the Mumbai region (Bhiwandi, Thane, Navi Mumbai, Vasai, Taloja).
+1. [Overview](#overview)
+2. [Features](#features)
+3. [Quick start](#quick-start)
+4. [Configuration](#configuration)
+5. [Editions](#editions)
+6. [Architecture](#architecture)
+7. [Multi-tenancy](#multi-tenancy)
+8. [Authentication and roles](#authentication-and-roles)
+9. [Events](#events)
+10. [Agents](#agents)
+11. [Frontend](#frontend)
+12. [Security](#security)
+13. [Testing and CI](#testing-and-ci)
+14. [Project status](#project-status)
+15. [Roadmap](#roadmap)
+16. [Tech stack](#tech-stack)
+17. [Repository layout](#repository-layout)
+18. [Contributing](#contributing)
+19. [Licence](#licence)
 
-**Principles:** open source · self-hosted · data sovereignty · modular · enterprise-grade security · affordable · AI that *recommends* and lets humans approve.
+---
 
-**Order of priorities** (from the master plan):
+## Overview
+
+InventoryOS is a **modular supply chain platform** that businesses can run on their own servers, so they keep full ownership of their data. It works alongside an existing ERP (Tally, Zoho, ERPNext and others) rather than replacing it.
+
+**Who it is for.** Distributors, wholesalers, e-commerce sellers and small manufacturers with 10–100 employees and one or more warehouses, who are moving off spreadsheets. The first target market is the Mumbai region (Bhiwandi, Thane, Navi Mumbai, Vasai, Taloja).
+
+**Principles.** Open source, self-hostable, data sovereignty, modular design, security by default, affordable, and AI that *recommends* actions for people to approve.
+
+**Priorities**, as set in the master plan ([`plan.txt`](plan.txt)):
 
 > Reliable core operations → Self-hosted deployment → Mobile warehouse operations → Paying customers → Managed cloud → AI intelligence → Enterprise ecosystem
 
-The full strategy lives in [`plan.txt`](plan.txt).
+---
+
+## Features
+
+| Area | What you get today |
+|---|---|
+| **Inventory** | Products and SKUs, real-time stock levels, reservations that prevent overselling, reorder levels and low-stock alerts, batch/lot and expiry tracking |
+| **Purchasing** | Suppliers, purchase orders, goods receiving (partial receipts, no over-receipt, idempotent) |
+| **Orders** | Sales order lifecycle with enforced status transitions, cancellation and stock compensation, automatic warehouse routing |
+| **Warehouses** | Multiple warehouses and zones, capacity and utilisation analytics |
+| **Movements** | Ledger of stock in, out and transfers, with a live tracking map in the UI |
+| **Data** | CSV import (with dry run and formula-injection protection) and export; Excel, PDF and JSON exports in the browser; PDF invoices |
+| **Agents** | Six rule-based agents (reorder, order routing, warehouse optimisation, stock transfer, anomaly detection, workflows) that admins can run, pause and audit |
+| **Platform** | Organisations with multiple branches, role-based panels, invitations, email confirmation, password reset, Google/Facebook sign-in, per-plan quotas |
+| **Operations** | One-command Docker install, Flyway migrations, demo data, end-to-end smoke test, CI, and images published to GHCR |
 
 ---
 
 ## Quick start
 
-Only Docker is needed. All images are built from source.
+**Requirements:** Docker with the Compose plugin. All images are built from source.
 
 ```bash
-./scripts/init-env.sh           # writes .env with random database/Redis passwords and token signing key
+./scripts/init-env.sh           # writes .env with random database/Redis passwords and a signing key
 docker compose up -d --build    # first build takes several minutes; `docker compose ps` shows (healthy) when ready
-# open http://localhost:3000 and sign up: the first sign-up creates your organization and makes you its admin
 ```
 
-- Only the web UI (port 3000) is published. The API is served from the same address under `/api`.
-- On a self-hosted install, sign-up closes after the first organization. Admins add their colleagues from **Users**. Set `ALLOW_SIGNUPS=true` in `.env` to let anyone create their own organization.
-- `./scripts/seed-demo.sh` creates a demo business. Run it on a fresh install, or with `ALLOW_SIGNUPS=true`.
-- Database schemas are created and migrated by **Flyway** on startup (`services/*/src/main/resources/db/migration`).
-- `./scripts/smoke-test.sh` runs an end-to-end check, including access-control checks.
-- `./dev.sh rebuild <service>` rebuilds one service image.
+Open **http://localhost:3000** and sign up. The first sign-up creates your organisation and makes you its admin.
 
-**Development (hot reload, debuggers, DB tools)**
+| Task | Command |
+|---|---|
+| Load a demo business (fresh install, or with `ALLOW_SIGNUPS=true`) | `./scripts/seed-demo.sh` |
+| Run the end-to-end check, including access control | `./scripts/smoke-test.sh` |
+| Rebuild one service | `./dev.sh rebuild <service>` |
+| Set up InventoryOS Cloud instead of self-hosted | `./scripts/init-env.sh --cloud` |
+
+Only the web UI (port 3000) is published. The API is served from the same address under `/api`. Database schemas are created and migrated by Flyway on startup.
+
+### Local development
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build   # also publishes the gateway, services and DBs on 127.0.0.1
-cd cloudspan-inventory && npm install && npm run dev
-# open http://localhost:5173 (talks to the gateway on 127.0.0.1:8000)
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build   # also publishes the gateway, services and databases on 127.0.0.1
+cd cloudspan-inventory && npm install && npm run dev                           # http://localhost:5173, using the gateway on 127.0.0.1:8000
 ```
 
-**Existing dev database:** the first start on an old database baselines it at Flyway V1 and applies newer migrations. Back it up first:
-`docker compose exec postgres pg_dumpall -U postgres > backup.sql`. `POSTGRES_PASSWORD` in `.env` must match the password the volume was created with. Orders now live in PostgreSQL (`order_db`); data in the old MySQL container is not migrated automatically.
+The marketing landing page at `/` works without the backend. Sign-in and the dashboards need the stack running.
+
+**Upgrading an existing development database.** On first start, Flyway baselines an existing database at V1 and applies the newer migrations. Back it up first with `docker compose exec postgres pg_dumpall -U postgres > backup.sql`. `POSTGRES_PASSWORD` must match the password the volume was created with. Orders now live in PostgreSQL (`order_db`), and data from the old MySQL container is **not** migrated automatically.
 
 ---
 
-## Progress against the plan
+## Configuration
 
-Status labels follow the plan's classification. **Verified** means an automated test covers the behaviour. **Unverified** means the code exists but no test covers it yet.
+All configuration lives in `.env`, which is generated by `./scripts/init-env.sh` and never committed; [`.env.example`](.env.example) documents every key.
 
-### Delivery phases
-
-| Phase | Scope | Status |
+| Key | Required | Purpose |
 |---|---|---|
-| 0 | Repository audit + founder decisions | **Done**: name InventoryOS, self-hosted vs cloud editions, orders on PostgreSQL, self-hosted plan. **Licence still open** |
-| 1 | Core stabilization: correctness, Kafka reliability, migrations, tests | **Done** (16 correctness bugs fixed, see [`DEVELOPMENT_STATUS.md`](docs/development/DEVELOPMENT_STATUS.md)) |
-| 1b | Security hardening before going public | **Done**, see [Security model](#security-model) |
-| 2 | Open-source packaging: one-command install, sample data, CI, release images | Mostly done · licence, community files and docs still open |
-| — | Distributor features: suppliers, POs, goods receiving, batches/expiry, CSV | **Done** |
-| 3 | Mobile warehouse app (React Native) | Not started |
-| 4 | Commercial pilot | Not started |
-| 5 | Managed cloud (tenant provisioning, subscription billing) | Partially built ahead of schedule (plans, quotas, billing service) |
-| 6 | AI intelligence | Rule-based agents built; no ML or LLM yet |
-| 7–8 | Logistics, integrations, enterprise ecosystem | Not started |
+| `INVENTORYOS_EDITION` | yes | `self-hosted` (default) or `cloud`. See [Editions](#editions) |
+| `COMPOSE_PROFILES` | cloud only | Set to `cloud` to start the billing service |
+| `PUBLIC_URL` | yes | The URL users open, e.g. `https://inventory.example.com`. Used for sign-in redirects and allowed browser origins |
+| `FRONTEND_PORT` | no | Port the web UI is published on (default `3000`) |
+| `POSTGRES_PASSWORD`, `REDIS_PASSWORD` | yes | Generated by `init-env.sh` |
+| `JWT_SECRET` | yes | Token signing key (base64, at least 32 bytes). Generated by `init-env.sh`. Changing it signs everyone out |
+| `SELF_HOSTED_PLAN` | no | Self-hosted plan limits: `ENTERPRISE` (default, unlimited), `PREMIUM`, `STANDARD` or `BASIC` |
+| `ALLOW_SIGNUPS` | no | Self-hosted: `false` (default) closes sign-up after the first organisation |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_STARTTLS`, `MAIL_FROM` | no | Outgoing email. Without SMTP, emails and their links are written to `docker compose logs auth-service` |
+| `EMAIL_VERIFICATION` | no | `off`, `optional` (default) or `required` (needs SMTP) |
+| `GOOGLE_CLIENT_ID` / `_SECRET`, `FACEBOOK_CLIENT_ID` / `_SECRET` | no | Social sign-in. Register `<PUBLIC_URL>/login/oauth2/code/google` (or `/facebook`) as the redirect URI. A provider's button appears only once configured |
+| `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | cloud only | Payments. Use test keys until you go live |
 
-### Feature status by module
+The frontend needs no secrets. Its only build setting, `VITE_API_BASE_URL`, is empty in Docker (same-origin, proxied by nginx) and defaults to `http://localhost:8000` under `npm run dev`. Never put a secret in a `VITE_*` variable, because those values are visible in the browser.
 
-**InventoryOS Core**
+**Checklist before exposing an installation to the internet**
 
-| Feature | Status | Evidence |
+- [ ] `.env` generated by `init-env.sh`, with no placeholder secrets left
+- [ ] `PUBLIC_URL` set to the real HTTPS address, behind a TLS-terminating reverse proxy
+- [ ] SMTP configured, so invitations and password resets are delivered
+- [ ] OAuth redirect URIs registered with each enabled provider
+- [ ] Regular database backups scheduled (`pg_dumpall`)
+
+---
+
+## Editions
+
+One codebase ships as two editions, selected with `INVENTORYOS_EDITION`:
+
+| | Self-hosted (default) | InventoryOS Cloud |
 |---|---|---|
-| Product / SKU management | Implemented, verified | `services/Microservice1` · SKU unique per tenant (V2 migration) |
-| Stock levels, reservations, no overselling | Implemented, verified | 50 concurrent reservations on 20 units → exactly 20 succeed |
-| Stock movement ledger (in/out/transfer) | Implemented, verified | `services/MovementMcs` · idempotent `stock-moved` consumer |
-| Sales orders (lifecycle, cancel, compensation) | Implemented, verified | `services/OrderSvc` · explicit status transitions |
-| Suppliers | Implemented, verified | `/api/v1/suppliers` |
-| Purchase orders + goods receiving | Implemented, verified | partial receipts, no over-receipt, idempotent `receiptKey` |
-| Batch / lot + expiry tracking | Implemented, verified | `/api/v1/inventory/{sku}/batches`, `/expiring?days=30` |
-| Reorder levels + low-stock alerts | Implemented, verified | one alert per crossing of the reorder level |
-| CSV import / export | Implemented, verified | formula-injection guard, dry-run mode |
-| Excel / PDF / JSON export (UI) | Implemented, unverified | `cloudspan-inventory/src/utils/exportUtils.ts` |
-| Invoices (PDF) | Implemented, unverified | `services/Billing-Payment` · `InvoicePdfGenerator` |
-| Multi-location stock (per warehouse) | **Partial** | one stock row per SKU per tenant; the warehouse is only recorded on receipts |
-| Stock adjustments that change stock from the Movements page | **Partial** | manual movements are recorded but don't change stock |
-| Customer management, inventory valuation, general audit log | Missing | — |
+| Billing, payments, plan upgrades | Disabled; the billing service isn't started and `/api/billing/**` returns 404 | Enabled (`COMPOSE_PROFILES=cloud`) |
+| Super-admin console | Disabled; super-admin accounts can't sign in | Enabled |
+| Plan limits | Every organisation is on `SELF_HOSTED_PLAN` (default `ENTERPRISE`, no limits) | Plan catalogue managed by the super admin |
+| Sign-up | First organisation only, unless `ALLOW_SIGNUPS=true` | Controlled by a super-admin setting |
+| Landing page at `/` | Shown to signed-out visitors | Shown to signed-out visitors |
 
-**InventoryOS WMS**
-
-| Feature | Status |
-|---|---|
-| Multiple warehouses, zones | Implemented, unverified (`services/WareHousemcs`) |
-| Warehouse KPIs / analytics dashboards | Implemented, unverified (admin and super-admin analytics pages) |
-| Rack/bin, putaway, picking & packing, dispatch, cycle counts | Missing |
-| Barcode / QR scanning | Missing (planned with the mobile app) |
-| FIFO / FEFO picking | Missing (batches are recorded, but picking doesn't consume specific batches) |
-
-**InventoryOS Logistics:** movement tracking with a live map in the UI (`TrackingMap.tsx`) is partially built. Shipments, fleet, drivers, route optimisation and proof of delivery are **missing**.
-
-**InventoryOS Intelligence:** six rule-based agents exist (see [AI agents](#ai-agents)), plus rule-based anomaly alerts. Demand forecasting, ML models and a natural-language assistant are **missing**. The chat widget on the website gives scripted answers only.
-
-**InventoryOS Mobile:** **not started**. The REST API behind the gateway is intended to serve the mobile apps too, without duplicate backend logic.
-
-**InventoryOS Connect:**
-
-- Card payments through Stripe and Razorpay are implemented in the billing service.
-- ERP, e-commerce and courier integrations, outbound webhooks, API keys and an SDK are **missing**.
-
-**Platform / SaaS:**
-
-- Built: organizations and tenants, a plan catalogue (Free / Starter / Business / Enterprise) enforced at the gateway (`PlanQuotaFilter`), and a super-admin control plane (platform analytics, revenue, settings).
-- Unverified: none of these have automated tests yet.
+The code's plan tiers map as follows: `BASIC` = Free, `STANDARD` = Starter, `PREMIUM` = Business, `ENTERPRISE` = Enterprise.
 
 ---
 
 ## Architecture
 
-The deployed topology comes from [`docker-compose.yml`](docker-compose.yml).
+The deployed topology is defined in [`docker-compose.yml`](docker-compose.yml).
 
 ```mermaid
 graph TD
     User[Browser] --> Web[Web UI · nginx :3000]
     Web -- "/api, /oauth2" --> GW[API Gateway<br/>verifies JWT, tenant access, plan quotas]
 
-    GW --> Auth[Auth :8081]
-    GW --> Inv[Inventory :8080<br/>+ suppliers, POs, receiving]
-    GW --> Mov[Movement :8082]
-    GW --> Ord[Order :8083]
-    GW --> Ten[Tenant :8084]
-    GW --> Wh[Warehouse :8085]
-    GW --> Bill[Billing :8086<br/>cloud edition only]
-    GW --> Alert[Alert + Agents :8087]
+    GW --> Auth[Auth]
+    GW --> Inv[Inventory<br/>+ suppliers, POs, receiving]
+    GW --> Mov[Movement]
+    GW --> Ord[Order]
+    GW --> Ten[Tenant]
+    GW --> Wh[Warehouse]
+    GW --> Bill[Billing<br/>cloud edition only]
+    GW --> Alert[Alert + Agents]
 
     Ord -- "Feign: reserve / cancel" --> Inv
     Ord -- "Feign: validate" --> Ten
@@ -175,45 +181,42 @@ graph TD
     Auth & Inv & Alert --- R[(Redis)]
 ```
 
-### Services and ports
+### Services
 
-Only the **web UI (3000)** is published. The other ports are published on `127.0.0.1` only when you add `docker-compose.dev.yml`; the container port is in brackets.
+Only the web UI is published. The other ports below are published on `127.0.0.1` when `docker-compose.dev.yml` is added; the container port is shown in brackets.
 
 | Service | Folder | Dev port | Responsibility |
 |---|---|---|---|
 | Web UI (nginx) | `cloudspan-inventory/` | 3000 [80] | React app; proxies `/api` to the gateway |
-| API Gateway | `api-gateway/` | 8000 [8080] | Routing, JWT verification, tenant and role checks, sign-in rate limit, per-plan API quotas |
-| Auth | `services/Auth` | 8081 [8081] | Register/login/logout, OAuth2 login, Redis token blacklist |
+| API Gateway | `api-gateway/` | 8000 [8080] | Routing, JWT verification, tenant and role checks, sign-in rate limiting, per-plan API quotas |
+| Auth | `services/Auth` | 8081 [8081] | Registration, sign-in and sign-out, OAuth2, invitations, password reset, token blacklist |
 | Inventory | `services/Microservice1` | 8080 [8081] | SKUs, stock, reservations, suppliers, purchase orders, receiving, batches, CSV |
 | Movement | `services/MovementMcs` | 8082 [8082] | Stock in/out/transfer ledger, tracking |
 | Order | `services/OrderSvc` | 8083 [8082] | Order lifecycle, reservations, warehouse routing |
-| Tenant | `services/TenantMvc` | 8084 [8084] | Organizations, tenants, plan catalogue |
+| Tenant | `services/TenantMvc` | 8084 [8084] | Organisations, tenants, plan catalogue, editions |
 | Warehouse | `services/WareHousemcs` | 8085 [8080] | Warehouses, zones, capacity |
-| Billing | `services/Billing-Payment` | 8086 [8086] | Payments (Stripe/Razorpay), invoices. Cloud edition only (`COMPOSE_PROFILES=cloud`) |
+| Billing | `services/Billing-Payment` | 8086 [8086] | Stripe and Razorpay payments, invoices (cloud edition only) |
 | Alert | `services/AlertSvc` | 8087 [8087] | Alerts, alert rules, agent control plane |
 
-Infrastructure (dev ports): PostgreSQL 5433 (one database per service), Redis 6379 (password protected), Redpanda 9092.
+**Infrastructure** (dev ports): PostgreSQL 5433 (one database per service), Redis 6379 (password protected), Redpanda 9092.
 
-> The plan calls for avoiding unnecessary microservices. New domains (procurement, suppliers) were added **inside the inventory service** rather than as new services.
+Following the plan's guidance against unnecessary microservices, new domains such as procurement and suppliers were added **inside the inventory service**, not as new services.
 
 ---
 
-## Multi-tenancy model
-
-The model is a three-level hierarchy, so data never leaks across companies:
+## Multi-tenancy
 
 ```
-Organization (company)              org_id
-   ├── Tenant A  (warehouse / branch / storefront)    tenant_id → org_id
+Organisation (company)                              org_id
+   ├── Tenant A  (warehouse / branch / storefront)  tenant_id → org_id
    └── Tenant B
-Users                               user_id → org_id, role
+Users                                               user_id → org_id, role
 ```
 
-- **Org admins** (`TENANT_ADMIN`) are tied to an `org_id`, not a single tenant. They can view and switch between all tenants of their organization in the admin panel.
-- **Tenant users** see only their own `tenant_id`.
-- **Subscription plans are per organization.** Plan limits (warehouses, SKUs, users, API calls per day) come from the tenant service's `PlanCatalog` and are enforced by the gateway.
-- **Tenant context:** services scope every query by tenant. By-id lookups are checked against the tenant and return 404 otherwise; this is covered by tests in the inventory service.
-- **Enforced at the gateway:** identity (`X-User-*`, `X-Org-Id`) comes only from the *verified* JWT. Every tenant a request names (in `X-Tenant-Id`, in `X-Tenant-Code` or in the URL) must be the user's own tenant, or, for an org admin, a tenant that the tenant service confirms belongs to their organization. When no tenant is sent, the token's tenant is used.
+- **Org admins** (`TENANT_ADMIN`) belong to an organisation, not a single tenant, and can switch between all of its tenants in the admin panel.
+- **Tenant users** see only their own tenant's data.
+- **Plans apply per organisation.** Limits (warehouses, SKUs, users, API calls per day) come from the tenant service's `PlanCatalog` and are enforced by the gateway.
+- **Isolation is enforced twice.** Every service query is scoped by tenant, and a lookup by ID for another tenant's record returns 404. At the gateway, identity comes only from the verified token. Any tenant named in a header or URL must be the user's own, or, for an org admin, one the tenant service confirms belongs to their organisation.
 
 ---
 
@@ -221,41 +224,33 @@ Users                               user_id → org_id, role
 
 | Flow | Page | API |
 |---|---|---|
-| Sign up (creates a new organization; you become its admin) | `/signup`: first name, last name (optional), work email, company, password | `POST /api/auth/register` |
-| Sign in | `/login`: email, password, "Forgot password?", configured social providers | `POST /api/auth/login` |
-| Invite a colleague | Admin → Users → **Invite user**: email, role, branch | `POST /api/auth/invitations` |
-| Accept an invitation | `/invite#token=…`: first name, last name (optional), password | `POST /api/auth/invitations/accept` |
+| Sign up (creates a new organisation; you become its admin) | `/signup` | `POST /api/auth/register` |
+| Sign in | `/login` | `POST /api/auth/login` |
+| Invite a colleague | Admin → Users → **Invite user** | `POST /api/auth/invitations` |
+| Accept an invitation | `/invite#token=…` | `POST /api/auth/invitations/accept` |
 | Forgot / reset password (1-hour, single-use link; signs out every device) | `/forgot-password`, `/reset-password#token=…` | `POST /api/auth/password/forgot`, `/password/reset` |
-| Confirm email (48-hour link; banner until confirmed) | `/verify-email#token=…` | `POST /api/auth/email/verify`, `/email/resend` |
-| Sign out | menu | `POST /api/auth/logout` (token blacklisted in Redis) |
+| Confirm email (48-hour link) | `/verify-email#token=…` | `POST /api/auth/email/verify`, `/email/resend` |
+| Sign out | user menu | `POST /api/auth/logout` |
 
-- **Email:** set `SMTP_*` in `.env`. Without it, nothing is sent: links are written to `docker compose logs auth-service`, and the invite dialog shows a link to copy.
-- **Email confirmation:** `EMAIL_VERIFICATION=off|optional|required` (default `optional`). `required` makes sign-in wait for confirmation and needs SMTP.
-- **Social sign-in:** only the providers configured in `.env` are shown.
-- **Ending sessions:** a password reset, or an admin disabling or deleting a user, ends every session at once (`user_revoked_before:<id>` in Redis, checked by the gateway).
-- **Links:** tokens in links travel in the URL fragment, and only their SHA-256 hash is stored.
+Tokens in emailed links travel in the URL fragment, and only their SHA-256 hash is stored. A password reset, or an admin disabling or deleting a user, ends all of that user's sessions immediately.
 
-The frontend guards each panel with [`ProtectedRoute.tsx`](cloudspan-inventory/src/components/ProtectedRoute.tsx): a user who isn't logged in goes to `/login`, and a user on the wrong panel goes to their own.
-
-| Backend role | Frontend role | Panel |
+| Backend role | Panel | Access |
 |---|---|---|
-| `SUPER_ADMIN` / `ROLE_SUPER_ADMIN` | `super_admin` | `/super-admin`: platform analytics, revenue, settings, all orgs. **Cloud edition only** |
-| `TENANT_ADMIN` / `ROLE_ADMIN` | `admin` | `/admin`: org tenants, users, agents, analytics |
-| anything else | `tenant` | `/dashboard`: inventory, orders, POs, suppliers, warehouses, movements, alerts, billing |
+| `SUPER_ADMIN` | `/super-admin` | Platform analytics, revenue, settings, all organisations (**cloud edition only**) |
+| `TENANT_ADMIN` | `/admin` | The organisation's tenants, users, agents and analytics |
+| any other role | `/dashboard` | Inventory, orders, purchase orders, suppliers, warehouses, movements, alerts, billing |
+
+[`ProtectedRoute.tsx`](cloudspan-inventory/src/components/ProtectedRoute.tsx) sends signed-out users to `/login` and users on the wrong panel to their own.
 
 ---
 
 ## Events
 
-Events run on Redpanda (Kafka-compatible).
-
-- Failed messages are retried 3 times and then sent to `<topic>.DLT`. This covers the inventory, order, movement, warehouse and alert services.
-- Consumers convert payloads to their own types and don't trust the producer's type header.
-- Events are published **after commit**. A transactional outbox is the next step.
+Events run on Redpanda, which is Kafka-compatible. Events are published after the database transaction commits. A failed message is retried three times and then moved to `<topic>.DLT`. Consumers map payloads to their own types and ignore the producer's type header.
 
 | Topic | Producer | Consumers / purpose |
 |---|---|---|
-| `order-created` (with items) | Order | Inventory reserve, warehouse routing, order-router agent |
+| `order-created` | Order | Inventory reservation, warehouse routing, order-router agent |
 | `order-status-changed`, `order-cancelled` | Order | Billing, warehouse, inventory |
 | `inventory-reserved` / `-released` / `-cancelled` / `-updated` | Inventory | Order, warehouse, alert (anomaly detection) |
 | `stock-received` | Inventory (goods receiving) | Movement (recorded as IN) |
@@ -263,159 +258,162 @@ Events run on Redpanda (Kafka-compatible).
 | `low-stock-alert` | Inventory | Alert |
 | `warehouse-assigned`, `order-routing-failed` | Order router | Order, alert |
 | `payment-completed`, `payment-failed` | Billing | Order |
-| `tenant.created` | Tenant | provisioning |
+| `tenant.created` | Tenant | Provisioning |
 | `*-agent-commands` | Alert (agent control plane) | Agents in each service |
-
-The plan's target event catalogue (`PRODUCT_CREATED`, `SHIPMENT_*`, `REORDER_RECOMMENDED` …) is still to be documented and aligned.
 
 ---
 
-## AI agents
+## Agents
 
-The agents are rule-based (no LLM and no API key). Each one runs inside the service whose data it uses. Org admins can view, run and pause them in **Admin → Agents**, and every run is recorded.
+The agents are **rule-based**: they need no LLM and no API key. Each one runs inside the service that owns its data. Org admins can view, run and pause them under **Admin → Agents**, and every run is recorded.
 
-| Agent | Lives in | Trigger | What it does |
+| Agent | Service | Trigger | What it does |
 |---|---|---|---|
-| Reorder | Inventory | every 15 min + on demand | Finds low-stock SKUs and **suggests** reorder quantities |
-| Order Router | Order | `order-created` | Picks a warehouse for new orders |
-| Warehouse Optimizer | Warehouse | schedule + on demand | Capacity/utilisation analysis |
-| Stock Transfer | Movement | schedule + on demand | Proposes inter-warehouse transfers |
+| Reorder | Inventory | Every 15 min and on demand | Finds low-stock SKUs and **suggests** reorder quantities |
+| Order Router | Order | `order-created` | Chooses a warehouse for each new order |
+| Warehouse Optimizer | Warehouse | Scheduled and on demand | Analyses capacity and utilisation |
+| Stock Transfer | Movement | Scheduled and on demand | Proposes transfers between warehouses |
 | Anomaly Detector | Alert | `inventory-updated` | Flags unusual stock changes |
-| Workflow | Alert | events | Runs user-defined alert workflows |
+| Workflow | Alert | Events | Runs user-defined alert workflows |
 
-Design notes are in [`agent.md`](agent.md). Per the plan, agents **recommend** and humans approve. Agents mustn't change inventory or approve money on their own, and they must respect tenant isolation and permissions. ML forecasting (Python/FastAPI) and an LLM assistant come only after the transactional data is reliable.
+Agents recommend and people approve: an agent never changes stock or approves spending on its own, and it always works within tenant isolation and permissions. ML forecasting and a natural-language assistant are planned once the transactional data is reliable. Design notes are in [`agent.md`](agent.md).
 
 ---
 
 ## Frontend
 
-`cloudspan-inventory/` is a Vite + React 18 + TypeScript app with TanStack Query, Zustand and shadcn/ui on Tailwind.
+`cloudspan-inventory/` is a single-page app built with **Vite, React 18 and TypeScript**, using TanStack Query, Zustand and shadcn/ui on Tailwind CSS.
 
-- **Data:** React Query hooks in `src/hooks/` call the gateway through `src/api/client.ts`. `VITE_API_BASE_URL` sets the API URL: it is left empty in Docker (same origin) and points at `:8000` under `npm run dev`.
-- **Exports:** CSV, Excel, PDF and JSON exports run entirely in the browser (`xlsx`, `jspdf`).
-- **Landing page:** `src/pages/LandingPage.tsx` uses scroll and reveal animations (`motion`). The hero is a **3D digital twin** built with three.js / `@react-three/fiber`:
-  - Ships unload at a port, and trucks load and unload at warehouses and customers.
-  - A security shield and scan gates show the security story.
-  - It's lazy-loaded, pauses when off-screen, respects reduced-motion settings, and falls back to 2D without WebGL.
-  - Code is in `src/components/landing/`.
-- **Theme:** light/dark via `next-themes`. In dark mode the landing page uses its own charcoal + orange palette; the dashboards keep the app theme.
+- **Data access.** React Query hooks in `src/hooks/` call the gateway through `src/api/client.ts`.
+- **Exports.** CSV, Excel, PDF and JSON are generated entirely in the browser (`xlsx`, `jspdf`).
+- **Landing page.** `/` shows the landing page to signed-out visitors in both editions and doesn't depend on the backend. It's built with `motion` animations: scroll reveals, a word-by-word headline, counters, and spotlight cards. The hero is an interactive **3D digital twin** built with three.js and `@react-three/fiber`:
+  - Ships unload at a port, and a fleet of trucks loads at the distribution centres and delivers to customers.
+  - A security shield, gate scanners, cameras and a patrol drone show the security features.
+  - Visitors can switch between Overview, Port, Warehouse, Last mile and Security views; the camera tours them automatically until someone picks one.
+  - The scene loads lazily as its own bundle and pauses while off-screen. It respects reduced-motion settings and falls back to an animated 2D network diagram when WebGL is unavailable.
+  - Source: `src/pages/LandingPage.tsx` and `src/components/landing/`.
+- **Brand and theme.** The palette is orange, red and blue. Light and dark modes use `next-themes`; in dark mode the landing page uses a charcoal-and-orange palette while the dashboards keep the app theme. The favicon and Apple touch icon are in `public/`.
+- **Notifications.** Buttons are plain by default. Toasts appear only where a page reports a real outcome, such as a failed sign-in or a saved record. There is no generic "Action submitted" message.
 
-> The plan mentions Next.js for the admin dashboard. The actual frontend is a Vite SPA. Migrating isn't planned unless SEO or SSR becomes a requirement.
+The master plan mentions Next.js for the admin dashboard, but the frontend is a Vite SPA. A migration is not planned unless server-side rendering or SEO becomes a requirement.
+
+---
+
+## Security
+
+- **Single entry point.** Only the web UI is published. The gateway, services, PostgreSQL, Redis and Redpanda are reachable only inside the Docker network, and service-to-service `/internal/**` endpoints have no route through the gateway.
+- **Verified tokens.** The gateway checks every token's HMAC signature, expiry and type. Refresh tokens can't call the API, and tokens from signed-out sessions are rejected. Sign-in, sign-up and token refresh are rate-limited per IP.
+- **No spoofed identity.** The gateway drops client-sent `X-User-*` and `X-Org-Id` headers and replaces them with values from the token, and it checks tenant IDs as described in [Multi-tenancy](#multi-tenancy).
+- **Least privilege.** Platform endpoints require `SUPER_ADMIN`, and tenant changes require an org admin. Only a super admin can grant `SUPER_ADMIN`. Public sign-up always creates a new organisation, and social sign-in never joins an existing organisation by email unless the provider has verified the address.
+- **Secrets.** Compose ships no default passwords or keys. The gateway and auth service refuse to start with a missing, short or publicly known signing key, including every key ever committed to this repository. Redis requires a password.
+- **Browser hardening.** Social sign-in tokens arrive in the URL fragment and are removed from the address bar. nginx sends `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and a strict referrer policy.
+
+**Known limitations**
+
+- Services trust the identity headers set by the gateway and rely on network isolation for that. Mutual TLS or signed internal headers would remove that reliance.
+- Access tokens last 24 hours and are stored in `localStorage`.
+- On InventoryOS Cloud, the browser applies a plan upgrade after payment. A verified payment webhook is not yet used.
+
+To report a vulnerability, please contact the maintainers privately rather than opening a public issue. A `SECURITY.md` with a formal process is planned.
 
 ---
 
 ## Testing and CI
 
 ```bash
-cd services/<service> && mvn verify     # needs Docker (Testcontainers: Postgres, Redis, Redpanda)
+cd services/<service> && mvn verify     # integration tests use Testcontainers (Postgres, Redis, Redpanda); needs Docker
 cd cloudspan-inventory && npm test
-./scripts/smoke-test.sh                 # against a running stack
+./scripts/smoke-test.sh                 # end-to-end, against a running stack
 ```
 
 | Area | Coverage |
 |---|---|
-| Inventory | 21 integration tests: concurrency, reservations, cancel ≠ deduct, idempotency, foreign/poison Kafka messages, tenant isolation, PO → receiving → batches, CSV |
-| Order | 12 unit + 1 PostgreSQL boot: compensation, fail-closed fallback, cancellation rules, transitions |
-| Gateway | 26: forged/unsigned/expired/refresh/signed-out tokens, spoofed headers, tenant and org boundaries, roles, editions, signing-key checks |
-| Auth | 7 unit + 1 boot: sign-up can't choose roles or tenants, no SUPER_ADMIN grants by org admins, tenant ownership checks, super-admin blocked on self-hosted |
-| Tenant | 5 unit + 1 boot: edition rules, self-hosted plan, closed sign-ups, scoped tenant lists |
-| Other services | Boot tests (Flyway migrations + Hibernate `validate`) |
-| End-to-end | `smoke-test.sh` (including access-control checks) + `seed-demo.sh` through the public URL |
+| Inventory | 21 integration tests: concurrency (50 concurrent reservations on 20 units → exactly 20 succeed), reservations, idempotency, malformed Kafka messages, tenant isolation, PO → receiving → batches, CSV |
+| Order | 12 unit tests and 1 PostgreSQL boot test: compensation, fail-closed fallback, cancellation rules, status transitions |
+| Gateway | 26 tests: forged, unsigned, expired, refresh and signed-out tokens; spoofed headers; tenant and organisation boundaries; roles; editions; signing-key checks |
+| Auth | 7 unit tests and 1 boot test: sign-up can't choose roles or tenants, privilege-escalation guards, super admin blocked on self-hosted |
+| Tenant | 5 unit tests and 1 boot test: edition rules, self-hosted plan, closed sign-up, scoped tenant lists |
+| Other services | Boot tests (Flyway migrations with Hibernate `validate`) |
+| End-to-end | `smoke-test.sh` (including access-control checks) and `seed-demo.sh`, run through the public URL |
 
-- **CI** (`.github/workflows/ci.yml`): all service builds and tests run in parallel, then the frontend type-check, tests and build, then a full `docker compose` end-to-end job. Frontend lint runs but doesn't fail the build yet (existing errors to fix).
-- **Releases** (`.github/workflows/release.yml`): pushing a `v*` tag publishes all images to GHCR.
+**CI** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) builds and tests every service in parallel, then type-checks, tests and builds the frontend, and finally runs a full `docker compose` end-to-end job. Frontend lint runs but doesn't fail the build yet.
+**Releases** ([`.github/workflows/release.yml`](.github/workflows/release.yml)): pushing a `v*` tag publishes every image to GHCR.
 
 ---
 
-## Security model
+## Project status
 
-What protects a deployment (details in [`docs/development/DEVELOPMENT_STATUS.md`](docs/development/DEVELOPMENT_STATUS.md)):
+**Verified** means an automated test covers the behaviour. **Unverified** means the code exists but no test covers it yet.
 
-- **One entry point.** Compose publishes only the web UI. The gateway, services, PostgreSQL, Redis and Kafka are reachable only inside the Docker network. Endpoints under `/internal/**` (service-to-service) have no route through the gateway.
-- **Verified sign-ins.** The gateway checks every token's signature (HMAC, shared `JWT_SECRET`), expiry and type. Refresh tokens can't call the API, and signed-out tokens are rejected (Redis blacklist). Sign-in, sign-up and refresh are rate-limited per IP.
-- **No spoofed identity.** Client-sent `X-User-Id`, `X-User-Email`, `X-User-Roles` and `X-Org-Id` are dropped and replaced with values from the token. Tenant IDs in headers and URLs are checked as described in [Multi-tenancy](#multi-tenancy-model).
-- **Roles.** Platform endpoints (`/platform/**`, `*/admin/stats`, tenant status) need `SUPER_ADMIN`, and tenant changes need an org admin. Only a super admin can grant `SUPER_ADMIN`. Public sign-up always creates a new organization, and social sign-in never joins an existing organization by email unless the provider has verified the address.
-- **Secrets.** Compose has no default passwords or keys (`./scripts/init-env.sh` generates them). The gateway and auth service refuse to start with an empty, short or publicly known signing key, including every key that was ever committed to this repository. Redis requires a password.
-- **Browser.** After social sign-in, tokens come back in the URL fragment (never sent to servers) and are removed from the address bar. nginx sends `nosniff`, `DENY` framing and a strict referrer policy.
-- **Failed events** in every service, billing included, are retried and then parked in `<topic>.DLT`.
+### Delivery phases
 
-**Still open:** services trust the gateway's headers (network isolation is the control; mTLS or signed internal headers would be the next step). Access tokens live for 24 hours in `localStorage`. On InventoryOS Cloud, plan upgrades are applied by the browser after payment rather than by a verified payment webhook.
+| Phase | Scope | Status |
+|---|---|---|
+| 0 | Repository audit and founder decisions | ✅ Done: name, editions, PostgreSQL for orders, self-hosted plan. Licence still open |
+| 1 | Core stabilisation: correctness, Kafka reliability, migrations, tests | ✅ Done (16 correctness bugs fixed) |
+| 1b | Security hardening before public release | ✅ Done |
+| 2 | Open-source packaging: one-command install, demo data, CI, release images | 🟡 Mostly done; licence, community files and docs still open |
+| — | Distributor features: suppliers, POs, receiving, batches/expiry, CSV | ✅ Done |
+| — | Marketing site: animated landing page with a 3D digital twin, brand icon | ✅ Done |
+| 3 | Mobile warehouse app (React Native) | ⬜ Not started |
+| 4 | Commercial pilot | ⬜ Not started |
+| 5 | Managed cloud: provisioning, subscription billing | 🟡 Partly built ahead of schedule (plans, quotas, billing service, super-admin) |
+| 6 | AI intelligence | 🟡 Rule-based agents only; no ML or LLM yet |
+| 7–8 | Logistics, integrations, enterprise ecosystem | ⬜ Not started |
+
+The full log, with bug fixes and test evidence, is in [`docs/development/DEVELOPMENT_STATUS.md`](docs/development/DEVELOPMENT_STATUS.md).
+
+### Module status
+
+| Module | Implemented and verified | Implemented, unverified | Partial | Missing |
+|---|---|---|---|---|
+| **Core** | SKUs (unique per tenant), stock and reservations, movement ledger, sales orders, suppliers, POs and receiving, batches/expiry, reorder alerts, CSV import/export | Excel/PDF/JSON export, PDF invoices | Stock per warehouse (one stock row per SKU per tenant); manual adjustments are recorded but don't change stock | Customers, inventory valuation, general audit log |
+| **WMS** | — | Warehouses and zones, warehouse KPIs | — | Rack/bin, putaway, picking and packing, dispatch, cycle counts, barcode/QR, FIFO/FEFO picking |
+| **Logistics** | — | — | Movement tracking with a live map | Shipments, fleet, drivers, route optimisation, proof of delivery |
+| **Intelligence** | — | Six rule-based agents, anomaly alerts | — | Demand forecasting, ML models, natural-language assistant (the website chat widget gives scripted answers) |
+| **Mobile** | — | — | — | Not started; it will use the existing REST API |
+| **Connect** | — | Stripe and Razorpay payments | — | ERP, e-commerce and courier integrations; webhooks; API keys; SDK |
+| **Platform** | Edition rules, tenant scoping, access control | Plan catalogue and quotas, super-admin console | — | — |
 
 ---
 
 ## Roadmap
 
-**Next up (P0)**
+**Before the first public release (P0)**
 
-- [x] Founder decisions: name, editions, MySQL → Postgres, self-hosted plan
-- [ ] Licence
-- [x] Security hardening (see [Security model](#security-model))
-- [ ] Repository clean-up: remove `graphify-out/`, `*.md.resolved` and stray images; rename `Microservice1` → `inventory-service`
-- [ ] LICENSE, CONTRIBUTING, SECURITY, CODE_OF_CONDUCT, CHANGELOG; OpenAPI docs; backup/restore guide
-- [ ] Fix frontend lint errors and make lint fail the build
-- [ ] Scan git history for secrets → tag `v0.1.0` → public repository
+- [x] Founder decisions: name, editions, PostgreSQL for orders, self-hosted plan
+- [x] Security hardening
+- [x] Landing page and brand assets
+- [ ] Choose a licence
+- [ ] Add `LICENSE`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md` and `CHANGELOG.md`; OpenAPI docs; a backup and restore guide
+- [ ] Clean up the repository: remove `graphify-out/`, `*.md.resolved` and stray images; rename `Microservice1` → `inventory-service` and `cloudspan-inventory` → `web`
+- [ ] Fix the existing frontend lint errors, then make lint fail the build
+- [ ] Reconcile pricing between the plan, `PlanCatalog` and the landing page
+- [ ] Scan git history for secrets → tag `v0.1.0` → make the repository public
 
-**Then (P1)**
+**Next (P1)**
 
 - [ ] Transactional outbox; reservation saga over Kafka instead of synchronous Feign
-- [ ] Per-warehouse stock rows + FEFO picking (needed for pharma/food)
+- [ ] Stock rows per warehouse and FEFO picking (needed for pharma and food)
 - [ ] Mobile warehouse app (React Native + Expo): scanning, receiving, counting, picking, transfers, offline sync
-- [ ] Pilot deployments with 2–3 distributors; validate pricing
+- [ ] Pilot deployments with two or three distributors to validate pricing
 
 **Later (P2–P3)**
 
 - [ ] Shipments, fleet and driver app; route optimisation
-- [ ] Demand forecasting, stockout prediction, explainable recommendations, natural-language assistant
-- [ ] Tally / Zoho / ERPNext / Shopify / courier integrations, webhooks, API keys, SDK
+- [ ] Demand forecasting, stock-out prediction, explainable recommendations, natural-language assistant
+- [ ] Tally, Zoho, ERPNext, Shopify and courier integrations; webhooks; API keys; SDK
 - [ ] Enterprise SSO (SAML/OIDC), advanced audit, partner ecosystem
 
-| Year | Goal (aspirational) |
-|---|---|
-| 1 | Open-source core, mobile WMS, first paying customers |
-| 2 | Managed cloud, procurement, business integrations |
-| 3 | AI intelligence, logistics, enterprise expansion |
-| 4 | Partner ecosystem, plugin SDK, marketplace |
-| 5 | International enterprise supply chain platform |
+### Pricing (proposed)
 
----
-
-## Editions
-
-One codebase, two editions, selected with `INVENTORYOS_EDITION` in `.env`:
-
-| | Self-hosted (default) | InventoryOS Cloud |
+| Edition | Scope | Proposed price |
 |---|---|---|
-| Billing service, payments, plan upgrades | Not started (`/api/billing/**` returns 404) | Yes (`COMPOSE_PROFILES=cloud`) |
-| Super-admin console | No; super-admin accounts can't sign in | Yes |
-| Plan limits | Every organization is on `SELF_HOSTED_PLAN` (default `ENTERPRISE`, meaning no limits). Set `BASIC`, `STANDARD` or `PREMIUM` to apply that plan's limits | Plan catalogue edited by the super admin |
-| Sign-up | First organization only, unless `ALLOW_SIGNUPS=true` | Super-admin setting |
-| Landing / pricing pages | Opens on sign-in | Marketing site |
+| Community | Free and open source, self-hosted: inventory, WMS, basic procurement, orders, REST API | Free |
+| Cloud Starter / Business | Managed hosting with backups, updates, monitoring and support | ₹1,999 / ₹4,999 per month |
+| Enterprise | Advanced AI, SSO, custom integrations, SLA, private cloud | From ₹60,000 per year |
 
-`./scripts/init-env.sh --cloud` writes a cloud `.env`.
-
-## Pricing (proposed)
-
-| Edition | What it is | Proposed price |
-|---|---|---|
-| Community | Free, open source, self-hosted: inventory, WMS, basic procurement, orders, REST API | Free |
-| Cloud Starter / Business | Managed SaaS: backups, updates, monitoring, support | ₹1,999 / ₹4,999 per month |
-| Enterprise | Advanced AI, SSO, custom integrations, SLA, private cloud | from ₹60,000 per year |
-
-These are hypotheses to validate with customer interviews and infrastructure costs. Additional revenue would come from implementation, data migration, custom integrations, support contracts and training.
-
-> **To reconcile:** the code's `PlanCatalog` (Free / Starter 99 / Business 299 / Enterprise 999) and the landing page pricing ($49 / $299 / custom) don't match these numbers yet.
-
----
-
-## Decisions pending
-
-| Decision | Status |
-|---|---|
-| Licence | **Open**: AGPL-3.0 (candidate for Community) · Apache-2.0 · MIT. Not to be chosen without founder approval |
-| Product name | Decided: **InventoryOS** (the `cloudspan-inventory/` folder is renamed in Phase 5) |
-| Billing / super-admin | Decided: cloud edition only (see [Editions](#editions)) |
-| Order database | Decided: PostgreSQL (done) |
-| Plan limits for self-hosters | Decided: `SELF_HOSTED_PLAN`, default Enterprise (no limits) |
+These prices are hypotheses to be validated with customers. The current code doesn't match them yet: `PlanCatalog` uses Free / Starter 99 / Business 299 / Enterprise 999, and the landing page shows $49 / $299 / custom. The landing page also shows its pricing section in both editions.
 
 ---
 
@@ -423,47 +421,61 @@ These are hypotheses to validate with customer interviews and infrastructure cos
 
 | Layer | Technology |
 |---|---|
-| Frontend | React 18, Vite, TypeScript, TanStack Query, Zustand, shadcn/ui, Tailwind, React Router 6, Axios, motion, three.js / react-three-fiber, MapLibre |
-| Backend | Spring Boot 3, Spring Cloud Gateway, Spring Security + JWT, OAuth2 login, Spring Data JPA, OpenFeign + Resilience4j |
+| Frontend | React 18, Vite, TypeScript, TanStack Query, Zustand, shadcn/ui, Tailwind CSS, React Router 6, Axios, motion, three.js / react-three-fiber, MapLibre |
+| Backend | Java, Spring Boot 3, Spring Cloud Gateway, Spring Security with JWT, OAuth2 login, Spring Data JPA, OpenFeign with Resilience4j |
 | Messaging | Redpanda (Kafka API) |
 | Storage | PostgreSQL (one database per service), Redis (token blacklist, rate limits, cache) |
 | Migrations | Flyway (`ddl-auto: validate`) |
-| Infra | Docker Compose (multi-stage builds, non-root, health checks), GitHub Actions, GHCR |
+| Infrastructure | Docker Compose (multi-stage, non-root images with health checks), GitHub Actions, GHCR |
 
-Kubernetes is a supported *target*, not a requirement. Small deployments run on Docker Compose alone.
+Kubernetes is a supported target but not required; small deployments run on Docker Compose alone.
 
 ---
 
 ## Repository layout
 
 ```
-Project-root/
+.
 ├── api-gateway/              # Spring Cloud Gateway
 ├── services/
-│   ├── Auth/                 # auth, OAuth2, token blacklist
+│   ├── Auth/                 # authentication, OAuth2, invitations, token blacklist
 │   ├── Microservice1/        # inventory, suppliers, purchase orders (to be renamed)
 │   ├── OrderSvc/             # orders, warehouse routing
 │   ├── WareHousemcs/         # warehouses, zones
 │   ├── MovementMcs/          # stock movement ledger
-│   ├── TenantMvc/            # organizations, tenants, plans
+│   ├── TenantMvc/            # organisations, tenants, plans, editions
 │   ├── AlertSvc/             # alerts, rules, agent control plane
-│   └── Billing-Payment/      # payments, invoices
-├── cloudspan-inventory/      # React frontend (+ nginx Dockerfile)
-├── scripts/                  # seed-demo.sh, smoke-test.sh
+│   └── Billing-Payment/      # payments, invoices (cloud edition)
+├── cloudspan-inventory/      # React frontend and nginx Dockerfile
+│   └── src/components/landing/   # landing page motion kit and 3D scene
+├── scripts/                  # init-env.sh, seed-demo.sh, smoke-test.sh
 ├── docs/development/         # DEVELOPMENT_STATUS.md
-├── infra/postgres/           # database init
+├── infra/postgres/           # database initialisation
 ├── .github/workflows/        # ci.yml, release.yml
-├── docker-compose.yml
-├── .env.example
-└── plan.txt                  # master product strategy and roadmap
+├── docker-compose.yml        # production topology
+├── docker-compose.dev.yml    # development overrides (local ports)
+├── .env.example              # documented configuration
+└── plan.txt                  # product strategy and roadmap
 ```
+
+### Further reading
+
+- [`plan.txt`](plan.txt): product strategy, business model and roadmap
+- [`docs/development/DEVELOPMENT_STATUS.md`](docs/development/DEVELOPMENT_STATUS.md): phase log, bug fixes and test evidence
+- [`agent.md`](agent.md): agent designs
+- [`invoice_generation_plan.md`](invoice_generation_plan.md): invoicing design
 
 ---
 
-## Further documentation
+## Contributing
 
-- [`plan.txt`](plan.txt): master product strategy, business model and roadmap
-- [`docs/development/DEVELOPMENT_STATUS.md`](docs/development/DEVELOPMENT_STATUS.md): detailed phase log, bug fixes and test evidence
-- [`agent.md`](agent.md): agent designs
-- [`invoice_generation_plan.md`](invoice_generation_plan.md): invoicing design
-- Planned (see plan §15): `docs/strategy`, `docs/architecture`, `docs/audits`, `docs/deployment` (self-hosting, Docker, backup/restore)
+The project is preparing for its first public release, and contribution guidelines (`CONTRIBUTING.md`) are on the way. Until then:
+
+1. Open an issue describing the bug or proposal before starting larger work.
+2. Keep changes focused, and add or update tests for behaviour you change.
+3. Run `mvn verify` for each service you touch, and `npm test` and `npm run build` in `cloudspan-inventory/`, before opening a pull request.
+4. Never commit `.env` or any credentials.
+
+## Licence
+
+The licence has **not been chosen yet**; AGPL-3.0, Apache-2.0 and MIT are under consideration. Until a `LICENSE` file is added, all rights are reserved by the authors.
